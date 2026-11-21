@@ -1,0 +1,48 @@
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "description": "Backend API for Student Attendance Management System",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node ../tests/backend/auth/test_backend_auth.cjs",
+    "test:rbac": "node ../tests/backend/auth/test_rbac_phase1.cjs",
+    "test:security": "node ../tests/backend/auth/test_rbac_security.cjs",
+    "test:teacher-login": "node ../tests/backend/auth/test_teacher_login_fix.cjs",
+    "test:admin-users": "node ../tests/backend/auth/test_admin_user_management.cjs",
+    "test:phase2a": "node ../tests/backend/phase-2a/test_phase_2a.cjs",
+    "test:phase2b": "node ../tests/backend/phase-2b/test_phase_2b_apis.cjs",
+    "test:phase2c": "node ../tests/backend/phase-2c/test_phase_2c_attendance.cjs",
+    "test:phase2d": "node ../tests/backend/phase-2d/test_phase_2d_frontend_integration.cjs",
+    "test:phase2e-step1": "node ../tests/backend/phase-2e/test_phase_2e_student_enrollment.cjs",
+    "test:phase2e-step2": "node ../tests/backend/phase-2e/test_phase_2e_step2_academic_ui.cjs",
+    "test:phase2e-step3": "node ../tests/backend/phase-2e/test_phase_2e_step3_timetable.cjs",
+    "test:phase2e-step4": "node ../tests/backend/phase-2e/test_phase_2e_step4_dashboard.cjs",
+    "test:phase2e-step5a": "node ../tests/backend/phase-2e/test_phase_2e_step5a_csv_export.cjs",
+    "test:phase2e-step5b": "node ../tests/backend/phase-2e/test_phase_2e_step5b_audit_logging.cjs",
+    "test:e2e": "node ../tests/integration/test_e2e_flow.cjs",
+    "migrate:roles": "node scripts/migrate_user_roles.cjs",
+    "migrate:phase2a": "node scripts/migrate_phase_2a.cjs",
+    "migrate:phase2c": "node scripts/migrate_phase_2c_indexes.cjs",
+    "backup:db": "node scripts/backup_db.cjs",
+    "seed:admin": "node scripts/provision_admin.cjs"
+  },
+  "keywords": [
+    "attendance",
+    "mern",
+    "express",
+    "mongodb"
+  ],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "cors": "^2.8.6",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "jsonwebtoken": "^9.0.3",
+    "mongoose": "^9.9.4"
+  }
+}
