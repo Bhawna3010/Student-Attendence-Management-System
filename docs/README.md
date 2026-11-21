@@ -11,6 +11,7 @@ This directory organizes all architectural blueprints, phase implementation repo
 ```text
 docs/
 ├── README.md                                  # Central documentation index (this file)
+├── PROJECT_WORKFLOW.md                        # Canonical project file & documentation workflow
 ├── architecture/                              # High-level architecture, data models, period-wise engine design
 │   ├── CODEBASE_ANALYSIS.md
 │   └── PERIOD_WISE_ATTENDANCE_ARCHITECTURE.md
@@ -55,6 +56,7 @@ docs/
 │       ├── PHASE_2E_STEP_5B_AUDIT_CHAIN_ROOT_CAUSE_REPORT.md
 │       ├── PHASE_2E_STEP_5B_FINAL_VERIFICATION_REPORT.md
 │       ├── PHASE_2E_STEP_5B_V2_2_INDEPENDENT_REVIEW.md                # INDEPENDENT REVIEW
+│       ├── TEST_FOLDER_INDEPENDENT_SAFETY_AUDIT.md                    # TEST FOLDER SAFETY AUDIT
 │       └── DOCUMENTATION_ORGANIZATION_REPORT.md                       # DOC REORGANIZATION REPORT
 ├── testing/                                   # Diagnostic test reports and test isolation fixes
 │   ├── PHASE_2E_TEST_ISOLATION_FIX_REPORT.md
@@ -89,6 +91,10 @@ docs/
 
 ### Most Important Current Documents
 
+- **Project File & Documentation Workflow:**  
+  [PROJECT_WORKFLOW.md](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/PROJECT_WORKFLOW.md)  
+  *Mandatory engineering standards for folder responsibilities, file creation rules, proliferation prevention, standard task statuses (PASS/FAIL/BLOCKED), and Git quality gates.*
+
 - **Current Active Remediation Plan (V2.2.0):**  
   [PHASE_2E_STEP_5B_AUDIT_INTEGRITY_REMEDIATION_PLAN_V2.2.md](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/plans/phase-2e/PHASE_2E_STEP_5B_AUDIT_INTEGRITY_REMEDIATION_PLAN_V2.2.md)  
   *Comprehensive 7-stage architectural plan covering CAS transactions, fail-closed test guards, V1/V2 canonicalization, and least-privilege Atlas database roles.*
@@ -96,6 +102,10 @@ docs/
 - **Independent Technical Review of V2.2.0:**  
   [PHASE_2E_STEP_5B_V2_2_INDEPENDENT_REVIEW.md](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/audits/phase-2e/PHASE_2E_STEP_5B_V2_2_INDEPENDENT_REVIEW.md)  
   *Detailed 12-area review classifying findings and requiring targeted adjustments (V2.3) before Stage 1 execution.*
+
+- **Test Folder Independent Safety Audit:**  
+  [TEST_FOLDER_INDEPENDENT_SAFETY_AUDIT.md](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/audits/phase-2e/TEST_FOLDER_INDEPENDENT_SAFETY_AUDIT.md)  
+  *Independent evaluation of runtime safety for the reorganized tests/ directory against production MongoDB Atlas.*
 
 - **Audit Chain Gap Root-Cause Investigation:**  
   [PHASE_2E_STEP_5B_AUDIT_CHAIN_ROOT_CAUSE_REPORT.md](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/audits/phase-2e/PHASE_2E_STEP_5B_AUDIT_CHAIN_ROOT_CAUSE_REPORT.md)  
