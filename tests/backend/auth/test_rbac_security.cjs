@@ -3,12 +3,9 @@
  * Validates complete authorization security, IDOR isolation, teacher approval workflow,
  * administrative boundaries, and regression safety.
  */
-try {
-  require("node:dns/promises").setServers(["1.1.1.1", "8.8.8.8"]);
-} catch (e) {}
+require("../../helpers/testEnv.cjs");
 
 const path = require("path");
-require("../../helpers/testEnv.cjs");
 const http = require("http");
 const assert = require("assert");
 const jwt = require("jsonwebtoken");

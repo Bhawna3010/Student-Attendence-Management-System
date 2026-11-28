@@ -14,12 +14,9 @@
  * 10. Database document preservation: existing users, students, and attendance unchanged
  */
 
-try {
-  require("node:dns/promises").setServers(["1.1.1.1", "8.8.8.8"]);
-} catch (e) {}
+require("../../helpers/testEnv.cjs");
 
 const path = require("path");
-require("../../helpers/testEnv.cjs");
 const http = require("http");
 const assert = require("assert");
 const mongoose = require("mongoose");
@@ -49,6 +46,9 @@ async function runAdminUserManagementTests() {
   }
 
   const cleanupUserIds = [];
+
+  // Idempotent pre-test cleanup: remove any leftover test teacher from previously interrupted runs
+  await User.deleteMany({ email: "pending_teacher_test@geetauniversity.edu.in" });
 
   try {
     // 1. Fetch real Admin user from DB to sign authentic token

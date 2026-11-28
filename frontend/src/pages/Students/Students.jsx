@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getAuthHeaders, API_BASE_URL } from "../../utils/api";
+import { getAuthHeaders, API_BASE_URL, downloadFile, buildQueryString } from "../../utils/api";
 import StudentSummaryModal from "../../components/StudentSummaryModal";
 import "./Students.css";
 
@@ -28,6 +28,10 @@ function Students() {
   // Filter states
   const [search, setSearch] = useState("");
   const [selectedClassFilter, setSelectedClassFilter] = useState("all");
+
+  // CSV Export states (Admin only)
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(null);
 
   // Form states
   const [showForm, setShowForm] = useState(false);
@@ -341,6 +345,51 @@ function Students() {
     });
   }, [students, search, selectedClassFilter]);
 
+  // Handle Student Directory CSV Export (Admin Only)
+  const handleExportDirectory = async () => {
+    if (!isAdmin || exporting) return;
+    setExporting(true);
+    setExportError(null);
+
+    try {
+      const params = {};
+      if (
+        selectedClassFilter &&
+        selectedClassFilter !== "all" &&
+        selectedClassFilter !== "legacy"
+      ) {
+        params.classSectionId = selectedClassFilter;
+      }
+      const currentSession = sessions.find((s) => s.isCurrent) || sessions[0];
+      if (currentSession?._id) {
+        params.academicSessionId = currentSession._id;
+      }
+
+      const queryString = buildQueryString(params);
+      const queryPart = queryString ? `?${queryString}` : "";
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const selectedClass = classSections.find(
+        (c) => c._id === selectedClassFilter
+      );
+      const classSlug = selectedClass?.name
+        ? selectedClass.name.replace(/[^a-zA-Z0-9_-]/g, "_")
+        : "all_classes";
+
+      const endpoint = `${API_BASE_URL}/api/export/students/directory${queryPart}`;
+      const fallbackFilename = `student_directory_${classSlug}_${todayStr}.csv`;
+
+      await downloadFile(endpoint, fallbackFilename);
+    } catch (err) {
+      console.error("Student directory export error:", err);
+      setExportError(
+        err.message || "Failed to export student directory. Please try again."
+      );
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div className="students-page">
       {/* Header */}
@@ -358,23 +407,50 @@ function Students() {
         </div>
 
         {isAdmin && (
-          <button
-            type="button"
-            className="add-student-btn"
-            onClick={() => {
-              if (showForm) {
-                setShowForm(false);
-                setEditId(null);
-                setFormError(null);
-              } else {
-                handleOpenAdd();
-              }
-            }}
-          >
-            {showForm ? "✕ Close Form" : "+ Enroll New Student"}
-          </button>
+          <div className="students-header-actions">
+            <button
+              type="button"
+              className="export-directory-btn"
+              onClick={handleExportDirectory}
+              disabled={exporting}
+              title="Export complete student roster with enrollment details (Admin Only — Contains PII)"
+            >
+              {exporting ? "⏳ Exporting..." : "📥 Export Directory CSV"}
+            </button>
+            <button
+              type="button"
+              className="add-student-btn"
+              onClick={() => {
+                if (showForm) {
+                  setShowForm(false);
+                  setEditId(null);
+                  setFormError(null);
+                } else {
+                  handleOpenAdd();
+                }
+              }}
+            >
+              {showForm ? "✕ Close Form" : "+ Enroll New Student"}
+            </button>
+          </div>
         )}
       </div>
+
+      {/* Export Error Banner */}
+      {exportError && (
+        <div className="students-export-error-banner">
+          <span>⚠️</span>
+          <p>{exportError}</p>
+          <button
+            type="button"
+            className="close-banner-btn"
+            onClick={() => setExportError(null)}
+            title="Dismiss error"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Add / Edit Student Form */}
       {showForm && isAdmin && (

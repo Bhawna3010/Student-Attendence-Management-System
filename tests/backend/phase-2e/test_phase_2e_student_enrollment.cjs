@@ -18,13 +18,10 @@
  * 13. Invalid ObjectId format handling (HTTP 400).
  */
 
-try {
-  require("node:dns/promises").setServers(["1.1.1.1", "8.8.8.8"]);
-} catch (e) {}
+require("../../helpers/testEnv.cjs");
 
 const path = require("path");
 const http = require("http");
-require("../../helpers/testEnv.cjs");
 const mongoose = require("mongoose");
 const jwt = require("jsonwebtoken");
 

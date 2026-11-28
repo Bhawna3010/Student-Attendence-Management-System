@@ -153,6 +153,7 @@ function Dashboard() {
             <>
               <Link to="/academic">🏛️ Academic Masters</Link>
               <Link to="/users">👥 Manage Users</Link>
+              <Link to="/audit-logs">🛡️ Audit Logs</Link>
             </>
           )}
 
@@ -510,6 +511,9 @@ function Dashboard() {
                   </Link>
                   <Link to="/users">
                     <button>👥 Manage Users & Faculty Approvals</button>
+                  </Link>
+                  <Link to="/audit-logs">
+                    <button>🛡️ Security & Audit Logs</button>
                   </Link>
                 </div>
               </div>

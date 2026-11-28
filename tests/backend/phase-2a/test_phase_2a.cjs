@@ -13,12 +13,9 @@
  * 7. Zero Data Loss & Document Preservation
  */
 
-try {
-  require("node:dns/promises").setServers(["1.1.1.1", "8.8.8.8"]);
-} catch (e) {}
+require("../../helpers/testEnv.cjs");
 
 const path = require("path");
-require("../../helpers/testEnv.cjs");
 const assert = require("assert");
 const mongoose = require("mongoose");
 

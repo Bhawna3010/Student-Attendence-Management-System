@@ -9,6 +9,7 @@ import Reports from "./pages/Reports/Reports";
 import Users from "./pages/Users/Users";
 import Academic from "./pages/Academic/Academic";
 import Timetable from "./pages/Timetable/Timetable";
+import AuditLogs from "./pages/AuditLogs/AuditLogs";
 import ProtectedRoute from "./components/ProtectedRoute";
 
 function App() {
@@ -36,6 +37,7 @@ function App() {
         <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
           <Route path="/users" element={<Users />} />
           <Route path="/academic" element={<Academic />} />
+          <Route path="/audit-logs" element={<AuditLogs />} />
         </Route>
       </Routes>
     </BrowserRouter>

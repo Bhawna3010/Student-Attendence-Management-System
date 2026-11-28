@@ -1,7 +1,7 @@
 
-const path = require("path");
 require("../helpers/testEnv.cjs");
-require("node:dns/promises").setServers(["1.1.1.1", "8.8.8.8"]);
+
+const path = require("path");
 const http = require("http");
 const assert = require("assert");
 const mongoose = require("mongoose");

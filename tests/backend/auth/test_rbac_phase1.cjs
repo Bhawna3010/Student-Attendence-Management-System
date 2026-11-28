@@ -3,12 +3,9 @@
  * Tests Admin, Teacher, and Student permissions, public registration boundaries,
  * route protections, and backwards compatibility with existing users.
  */
-try {
-  require("node:dns/promises").setServers(["1.1.1.1", "8.8.8.8"]);
-} catch (e) {}
+require("../../helpers/testEnv.cjs");
 
 const path = require("path");
-require("../../helpers/testEnv.cjs");
 const http = require("http");
 const assert = require("assert");
 const jwt = require("jsonwebtoken");

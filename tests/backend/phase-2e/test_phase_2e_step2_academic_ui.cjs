@@ -13,12 +13,9 @@
  * 9. Institutional Data Preservation: 4 Users, 2 Students, 8 Legacy Attendances intact post-test
  */
 
-try {
-  require("node:dns/promises").setServers(["1.1.1.1", "8.8.8.8"]);
-} catch (e) {}
+require("../../helpers/testEnv.cjs");
 
 const path = require("path");
-require("../../helpers/testEnv.cjs");
 const http = require("http");
 const assert = require("assert");
 const mongoose = require("mongoose");

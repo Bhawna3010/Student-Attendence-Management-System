@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getAuthHeaders, API_BASE_URL } from "../../utils/api";
+import { getAuthHeaders, API_BASE_URL, downloadFile, buildQueryString } from "../../utils/api";
 import StudentSummaryModal from "../../components/StudentSummaryModal";
 import "./Reports.css";
 
@@ -210,6 +210,69 @@ function Reports() {
     setRefreshKey((k) => k + 1);
   };
 
+  // CSV Export & Date Guard States
+  const [exporting, setExporting] = useState(null);
+  const [exportError, setExportError] = useState(null);
+
+  // 180-Day Guard: Calculate span in inclusive calendar days
+  const dateSpanDays = useMemo(() => {
+    if (!startDate || !endDate) return 0;
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (isNaN(start.getTime()) || isNaN(end.getTime())) return 0;
+    const diffTime = end.getTime() - start.getTime();
+    return Math.floor(diffTime / (1000 * 60 * 60 * 24)) + 1;
+  }, [startDate, endDate]);
+
+  const isRangeExceeded = dateSpanDays > 180;
+  const isDateInverted = Boolean(startDate && endDate && startDate > endDate);
+  const isExportDisabled = isRangeExceeded || isDateInverted;
+
+  const handleExport = async (type) => {
+    if (isExportDisabled || exporting !== null) return;
+    setExporting(type);
+    setExportError(null);
+
+    try {
+      const params = {};
+      if (selectedSessionId) params.academicSessionId = selectedSessionId;
+      if (selectedClassId) params.classSectionId = selectedClassId;
+      if (selectedSubjectId) params.subjectId = selectedSubjectId;
+      if (startDate) params.startDate = startDate;
+      if (endDate) params.endDate = endDate;
+
+      const queryString = buildQueryString(params);
+      const queryPart = queryString ? `?${queryString}` : "";
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const classObj = classSections.find((c) => c._id === selectedClassId);
+      const classSlug = classObj?.name
+        ? classObj.name.replace(/[^a-zA-Z0-9_-]/g, "_")
+        : "all";
+
+      let endpoint = "";
+      let fallbackFilename = "";
+
+      if (type === "ledger") {
+        endpoint = `${API_BASE_URL}/api/export/attendance/period-wise${queryPart}`;
+        fallbackFilename = `attendance_ledger_${classSlug}_${startDate || "start"}_to_${endDate || todayStr}.csv`;
+      } else if (type === "summary") {
+        endpoint = `${API_BASE_URL}/api/export/attendance/summary${queryPart}`;
+        fallbackFilename = `attendance_summary_${classSlug}_${startDate || "start"}_to_${endDate || todayStr}.csv`;
+      } else if (type === "defaulters") {
+        endpoint = `${API_BASE_URL}/api/export/attendance/defaulters${queryPart}`;
+        fallbackFilename = `attendance_defaulters_${classSlug}_${startDate || "start"}_to_${endDate || todayStr}.csv`;
+      }
+
+      await downloadFile(endpoint, fallbackFilename);
+    } catch (err) {
+      console.error(`Export ${type} error:`, err);
+      setExportError(err.message || "Failed to download export. Please try again.");
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const overall = report?.overallStats;
   const defaulterCount = report?.defaulterCount || 0;
   const studentStats = report?.studentStats || [];
@@ -351,6 +414,104 @@ function Reports() {
           </button>
         </div>
       </div>
+
+      {/* 180-Day Guard Banner */}
+      {isRangeExceeded && (
+        <div className="range-exceeded-banner">
+          <span className="banner-icon">⚠️</span>
+          <div className="banner-text">
+            <strong>Export Date Range Exceeded ({dateSpanDays} Days)</strong>
+            <p>
+              The selected date range spans {dateSpanDays} days. The maximum allowable CSV export range is 180 days.
+              Please narrow your date filters to enable data export. (On-screen report metrics remain unaffected.)
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Inverted Date Guard Banner */}
+      {isDateInverted && (
+        <div className="range-exceeded-banner">
+          <span className="banner-icon">⚠️</span>
+          <div className="banner-text">
+            <strong>Invalid Date Range</strong>
+            <p>From Date cannot be later than To Date. Please select a valid date range to enable exports.</p>
+          </div>
+        </div>
+      )}
+
+      {/* Export Toolbar */}
+      <div className="report-export-toolbar">
+        <div className="export-toolbar-info">
+          <span className="export-toolbar-title">📥 Institutional Data Export</span>
+          <span className="export-toolbar-caption">
+            Export attendance records formatted for administrative and compliance reporting
+          </span>
+        </div>
+        <div className="export-buttons-group">
+          <button
+            type="button"
+            className="export-btn export-btn-secondary"
+            onClick={() => handleExport("ledger")}
+            disabled={isExportDisabled || exporting !== null}
+            title={
+              isRangeExceeded
+                ? "Date range exceeds 180 days limit"
+                : isDateInverted
+                ? "Invalid date range"
+                : "Export raw period-wise attendance ledger"
+            }
+          >
+            {exporting === "ledger" ? "⏳ Exporting..." : "📥 Export Detailed Ledger"}
+          </button>
+          <button
+            type="button"
+            className="export-btn export-btn-secondary"
+            onClick={() => handleExport("summary")}
+            disabled={isExportDisabled || exporting !== null}
+            title={
+              isRangeExceeded
+                ? "Date range exceeds 180 days limit"
+                : isDateInverted
+                ? "Invalid date range"
+                : "Export class attendance summary"
+            }
+          >
+            {exporting === "summary" ? "⏳ Exporting..." : "📊 Export Summary CSV"}
+          </button>
+          <button
+            type="button"
+            className="export-btn export-btn-warning"
+            onClick={() => handleExport("defaulters")}
+            disabled={isExportDisabled || exporting !== null}
+            title={
+              isRangeExceeded
+                ? "Date range exceeds 180 days limit"
+                : isDateInverted
+                ? "Invalid date range"
+                : "Export defaulter list (<75%)"
+            }
+          >
+            {exporting === "defaulters" ? "⏳ Exporting..." : "⚠️ Export Defaulters (<75%)"}
+          </button>
+        </div>
+      </div>
+
+      {/* Export Error Alert */}
+      {exportError && (
+        <div className="export-error-banner">
+          <span>⚠️</span>
+          <p>{exportError}</p>
+          <button
+            type="button"
+            className="close-banner-btn"
+            onClick={() => setExportError(null)}
+            title="Dismiss error"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Error Message */}
       {error && (

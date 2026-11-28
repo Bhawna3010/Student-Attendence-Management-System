@@ -1,5 +1,6 @@
-const path = require("path");
 require("../../helpers/testEnv.cjs");
+
+const path = require("path");
 const http = require("http");
 const assert = require("assert");
 const jwt = require("jsonwebtoken");
