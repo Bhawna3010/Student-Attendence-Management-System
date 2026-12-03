@@ -4,6 +4,8 @@
   "description": "Backend API for Student Attendance Management System",
   "main": "server.js",
   "scripts": {
+    "db": "node scripts/local_db.cjs",
+    "db:fresh": "node scripts/local_db.cjs --fresh",
     "start": "node server.js",
     "dev": "node server.js",
     "test": "node -r ../tests/helpers/testEnv.cjs ../tests/backend/auth/test_backend_auth.cjs",
@@ -28,7 +30,10 @@
     "migrate:phase2c": "node scripts/migrate_phase_2c_indexes.cjs",
     "backup:db": "node scripts/backup_db.cjs",
     "verify:production-baseline": "node scripts/verify_production_baseline.cjs",
-    "seed:admin": "node scripts/provision_admin.cjs"
+    "seed:admin": "node scripts/provision_admin.cjs",
+    "seed:demo": "node scripts/seed_demo.cjs",
+    "test:all": "node ../tests/run_all.cjs",
+    "test:seed-baseline": "node -r ../tests/helpers/testEnv.cjs ../tests/helpers/seed_regression_baseline.cjs"
   },
   "keywords": [
     "attendance",
@@ -46,5 +51,8 @@
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.9.4"
+  },
+  "devDependencies": {
+    "mongodb-memory-server": "^11.4.0"
   }
 }

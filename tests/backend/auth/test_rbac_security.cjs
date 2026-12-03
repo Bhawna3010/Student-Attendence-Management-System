@@ -20,6 +20,9 @@ async function runSecurityAudit() {
   console.log("   PHASE 1: RBAC COMPREHENSIVE SECURITY AUDIT    ");
   console.log("=================================================\n");
 
+  // Connect to the isolated test database (testEnv.cjs points MONGO_URI at TEST_MONGO_URI)
+  await mongoose.connect(process.env.MONGO_URI);
+
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, resolve));
   const port = server.address().port;

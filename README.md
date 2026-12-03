@@ -6,16 +6,16 @@ A robust, enterprise-grade Full-Stack Academic Management Platform built on the 
 
 ## 📚 Project Documentation Hub
 
-All detailed technical documentation, phase implementation reports, architectural blueprints, and audit records have been organized under the [`docs/`](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/README.md) directory:
+All detailed technical documentation, phase implementation reports, architectural blueprints, and audit records have been organized under the [`docs/`](docs/README.md) directory:
 
-👉 **[Open Complete Documentation Index (`docs/README.md`)](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/README.md)**
+👉 **[Open Complete Documentation Index (`docs/README.md`)](docs/README.md)**
 
 ### Key Documentation Links:
-- **Current Active Remediation Plan (V2.2.0):** [PHASE_2E_STEP_5B_AUDIT_INTEGRITY_REMEDIATION_PLAN_V2.2.md](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/plans/phase-2e/PHASE_2E_STEP_5B_AUDIT_INTEGRITY_REMEDIATION_PLAN_V2.2.md)
-- **Independent V2.2 Technical Review:** [PHASE_2E_STEP_5B_V2_2_INDEPENDENT_REVIEW.md](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/audits/phase-2e/PHASE_2E_STEP_5B_V2_2_INDEPENDENT_REVIEW.md)
-- **System Architecture & Data Model:** [PERIOD_WISE_ATTENDANCE_ARCHITECTURE.md](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/architecture/PERIOD_WISE_ATTENDANCE_ARCHITECTURE.md)
-- **Deployment & Production Runbook:** [DEPLOYMENT_GUIDE.md](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/implementation/DEPLOYMENT_GUIDE.md)
-- **Audit Chain Root-Cause Investigation:** [PHASE_2E_STEP_5B_AUDIT_CHAIN_ROOT_CAUSE_REPORT.md](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/docs/audits/phase-2e/PHASE_2E_STEP_5B_AUDIT_CHAIN_ROOT_CAUSE_REPORT.md)
+- **Current Active Remediation Plan (V2.2.0):** [PHASE_2E_STEP_5B_AUDIT_INTEGRITY_REMEDIATION_PLAN_V2.2.md](docs/plans/phase-2e/PHASE_2E_STEP_5B_AUDIT_INTEGRITY_REMEDIATION_PLAN_V2.2.md)
+- **Independent V2.2 Technical Review:** [PHASE_2E_STEP_5B_V2_2_INDEPENDENT_REVIEW.md](docs/audits/phase-2e/PHASE_2E_STEP_5B_V2_2_INDEPENDENT_REVIEW.md)
+- **System Architecture & Data Model:** [PERIOD_WISE_ATTENDANCE_ARCHITECTURE.md](docs/architecture/PERIOD_WISE_ATTENDANCE_ARCHITECTURE.md)
+- **Deployment & Production Runbook:** [DEPLOYMENT_GUIDE.md](docs/implementation/DEPLOYMENT_GUIDE.md)
+- **Audit Chain Root-Cause Investigation:** [PHASE_2E_STEP_5B_AUDIT_CHAIN_ROOT_CAUSE_REPORT.md](docs/audits/phase-2e/PHASE_2E_STEP_5B_AUDIT_CHAIN_ROOT_CAUSE_REPORT.md)
 
 ---
 
@@ -31,7 +31,57 @@ The Student Attendance Management System provides an end-to-end institutional wo
 
 ---
 
-## 🚀 Quick Start Guide
+## ⚡ Run It Locally (no MongoDB install or Atlas account needed)
+
+Needs only Node.js 20+. Uses a local MongoDB replica set started by `mongodb-memory-server` (the first run downloads MongoDB, about 1–2 minutes).
+
+**1. Install (once)**
+```bash
+npm --prefix backend install
+npm --prefix frontend install
+cp backend/.env.example backend/.env          # then set JWT_SECRET and AUDIT_HMAC_SECRET to long random strings
+cp frontend/.env.example frontend/.env
+```
+In `backend/.env`, set `MONGO_URI=mongodb://127.0.0.1:27017/student_attendance?replicaSet=rs0`.
+
+**2. Start the database** (terminal 1, leave it open; data is kept in `backend/.local-db`)
+```bash
+npm --prefix backend run db
+```
+
+**3. Load demo data** (once; it wipes the local database)
+```bash
+npm --prefix backend run seed:demo
+```
+
+**4. Start the backend** (terminal 2) **and the frontend** (terminal 3), then open http://localhost:5173
+```bash
+npm --prefix backend start
+npm --prefix frontend run dev
+```
+
+### Demo logins
+
+| Role | Email | Password |
+|:--|:--|:--|
+| Admin | `admin@demo.com` | `Admin@123` |
+| Teacher | `neha@demo.com` (also `arjun@`, `kavita@`, `sanjay@`, `pradeep@`, `leena@demo.com`) | `Teacher@123` |
+| Student | `student1@demo.com` … `student24@demo.com` | `Student@123` |
+| Pending teacher | `rohit@demo.com` (blocked until an admin approves them in **Manage Users**) | `Teacher@123` |
+
+The demo includes 3 class sections, 7 subjects, a full Mon–Fri timetable, about 5 weeks of period-wise attendance, and 6 students below 75% who appear on the defaulter watchlist.
+
+### Run every test suite
+With the local database running:
+```bash
+echo TEST_MONGO_URI=mongodb://127.0.0.1:27017/student_attendance_test?replicaSet=rs0 > tests/.env.test
+npm --prefix backend run test:all
+```
+`test:all` reseeds the isolated `student_attendance_test` database with the regression baseline (`tests/helpers/seed_regression_baseline.cjs`) before each of the 17 suites and prints a pass/fail matrix. It never touches `student_attendance`.
+
+---
+
+## 🚀 Quick Start Guide (MongoDB Atlas / Production)
 
 ### Prerequisites
 - Node.js (v20+ or v24+)
@@ -68,7 +118,7 @@ npm run build
 
 ## 🧪 Testing & Verification
 
-All automated test suites are organized in the dedicated [`tests/`](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/tests/README.md) directory. See **[`tests/README.md`](file:///C:/Users/pc/Desktop/Student_Attendence_Management_System/tests/README.md)** for execution runbooks and database safety guidelines.
+All automated test suites are organized in the dedicated [`tests/`](tests/README.md) directory. See **[`tests/README.md`](tests/README.md)** for execution runbooks and database safety guidelines.
 
 ```bash
 # Core authentication and RBAC

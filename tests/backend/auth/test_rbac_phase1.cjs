@@ -21,6 +21,9 @@ async function runRBACTests() {
   console.log("   COMPREHENSIVE AUTOMATED VERIFICATION SUITE    ");
   console.log("=================================================\n");
 
+  // Connect to the isolated test database (testEnv.cjs points MONGO_URI at TEST_MONGO_URI)
+  await mongoose.connect(process.env.MONGO_URI);
+
   const server = http.createServer(app);
   await new Promise((resolve) => server.listen(0, resolve));
   const port = server.address().port;
@@ -132,7 +135,16 @@ async function runRBACTests() {
       const decodedStudent = jwt.decode(studentToken);
       assert.strictEqual(decodedStudent.role, "student", "JWT payload must contain role: 'student'");
 
-      // Login as teacher
+      // Publicly registered teachers are pending until an admin approves them
+      const resPending = await fetch(`${baseUrl}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: teacherUser.email, password: "password123" }),
+      });
+      assert.strictEqual(resPending.status, 403, "Unapproved teacher login must be blocked (HTTP 403)");
+      await User.updateOne({ _id: teacherUser.id }, { $set: { isApproved: true } });
+
+      // Login as (now approved) teacher
       const resTeacher = await fetch(`${baseUrl}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
