@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { AlertCircle, History, X } from "lucide-react";
 import { getAuthHeaders, API_BASE_URL } from "../utils/api";
 import "./StudentSummaryModal.css";
 
@@ -48,170 +49,194 @@ function StudentSummaryModal({ studentId, onClose }) {
     };
   }, [studentId]);
 
+
+  const student = data?.student;
+  const overall = data?.overall;
+  const isEligible = Boolean(overall?.isEligible);
+  const overallPct = overall?.percentage || 0;
+  const attended =
+    overall?.attended ?? (overall?.present || 0) + (overall?.late || 0);
+
+  const studentMeta = student
+    ? [
+        student.rollNo ? `Roll ${student.rollNo}` : null,
+        student.className || "B.Tech CSE",
+        student.section ? `Sec ${student.section}` : null,
+        student.semester ? `Sem ${student.semester}` : null,
+      ].filter(Boolean)
+    : [];
+
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="ui-modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
       <div
-        className="modal-container student-summary-modal"
+        className="ui-modal ui-modal-lg ssm-modal"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-header">
-          <div className="modal-title-group">
-            <span className="modal-badge-icon">📊</span>
-            <div>
-              <h2>Student Attendance Analytics</h2>
-              <p>Period-wise academic performance and 75% eligibility check</p>
+        <div className="ui-modal-header">
+          <div className="ssm-title">
+            {student ? (
+              <span className="ui-avatar ssm-avatar">
+                {student.name ? student.name.charAt(0).toUpperCase() : "S"}
+              </span>
+            ) : null}
+            <div className="ssm-title-text">
+              <h2>{student?.name || "Attendance summary"}</h2>
+              <p>
+                {studentMeta.length > 0
+                  ? studentMeta.join(" · ")
+                  : "Period-wise attendance and 75% eligibility"}
+              </p>
+              {student?.email && <p className="ssm-email">{student.email}</p>}
             </div>
           </div>
-          <button className="modal-close-btn" onClick={onClose} aria-label="Close modal">
-            ✕
+          <button
+            type="button"
+            className="ui-btn ui-btn-ghost ui-btn-icon"
+            onClick={onClose}
+            aria-label="Close"
+            title="Close"
+          >
+            <X size={16} />
           </button>
         </div>
 
-        <div className="modal-body">
+        <div className="ui-modal-body">
           {loading && (
-            <div className="modal-loading-state">
-              <div className="spinner"></div>
-              <p>Loading attendance summary...</p>
+            <div className="ui-loading">
+              <span className="ui-spinner" />
+              Loading attendance summary...
             </div>
           )}
 
           {error && (
-            <div className="modal-error-banner">
-              <span>⚠️</span>
-              <div>
-                <strong>Unable to load summary</strong>
-                <p>{error}</p>
+            <div className="ui-alert ui-alert-danger" role="alert">
+              <AlertCircle size={16} />
+              <div className="ui-alert-body">
+                <strong>Unable to load summary.</strong> {error}
               </div>
             </div>
           )}
 
           {!loading && !error && data && (
-            <div className="summary-content">
-              {/* Student Profile Card */}
-              <div className="student-profile-strip">
-                <div className="student-avatar-lg">
-                  {data.student?.name ? data.student.name.charAt(0) : "S"}
-                </div>
-                <div className="student-details">
-                  <h3>{data.student?.name}</h3>
-                  <div className="student-tags">
-                    <span className="tag">Roll No: {data.student?.rollNo}</span>
-                    <span className="tag">Class: {data.student?.className || "B.Tech CSE"}</span>
-                    {data.student?.section && (
-                      <span className="tag">Sec {data.student.section}</span>
-                    )}
-                    {data.student?.semester && (
-                      <span className="tag">Sem {data.student.semester}</span>
-                    )}
+            <div className="ssm-content">
+              {/* Overview stats */}
+              <div className="ssm-stats">
+                <div className="ui-stat">
+                  <div className="ui-stat-top">
+                    <span className="ui-stat-label">Overall attendance</span>
+                    <span
+                      className={`ui-badge ${
+                        isEligible ? "ui-badge-success" : "ui-badge-danger"
+                      }`}
+                    >
+                      {isEligible ? "Eligible" : "Defaulter"}
+                    </span>
                   </div>
-                  <span className="student-email">{data.student?.email}</span>
+                  <span className="ui-stat-value">{overallPct}%</span>
+                  <div className={`ui-progress ${isEligible ? "success" : "danger"}`}>
+                    <span style={{ width: `${Math.min(100, Math.max(0, overallPct))}%` }} />
+                  </div>
                 </div>
 
-                {/* 75% Eligibility Badge */}
-                <div
-                  className={`eligibility-badge-card ${
-                    data.overall?.isEligible ? "eligible" : "defaulter"
-                  }`}
-                >
-                  <span className="badge-icon">
-                    {data.overall?.isEligible ? "✅" : "⚠️"}
+                <div className="ui-stat">
+                  <span className="ui-stat-label">Attended</span>
+                  <span className="ui-stat-value">
+                    {attended}
+                    <span className="ssm-stat-of"> / {overall?.totalLectures || 0}</span>
                   </span>
-                  <div>
-                    <h4>
-                      {data.overall?.isEligible ? "75%+ Eligible" : "Attendance Defaulter"}
-                    </h4>
-                    <span className="rate-text">{data.overall?.percentage || 0}% Overall</span>
-                    <p className="recovery-note">
-                      {data.overall?.isEligible
-                        ? data.overall.marginLectures > 0
-                          ? `Can safely miss up to ${data.overall.marginLectures} lecture(s)`
-                          : "Maintain attendance to remain eligible"
-                        : `Must attend next ${data.overall?.requiredLecturesTo75 || 0} lecture(s) consecutively`}
-                    </p>
-                  </div>
+                  <span className="ui-stat-hint">
+                    {overall?.present || 0} present · {overall?.late || 0} late
+                  </span>
+                </div>
+
+                <div className="ui-stat">
+                  <span className="ui-stat-label">Absent</span>
+                  <span className="ui-stat-value">{overall?.absent || 0}</span>
+                  <span className="ui-stat-hint">{overall?.excused || 0} excused</span>
+                </div>
+
+                <div className="ui-stat">
+                  <span className="ui-stat-label">
+                    {isEligible ? "Can miss" : "Needed for 75%"}
+                  </span>
+                  <span className="ui-stat-value">
+                    {isEligible
+                      ? overall?.marginLectures || 0
+                      : overall?.requiredLecturesTo75 || 0}
+                  </span>
+                  <span className="ui-stat-hint">
+                    {isEligible
+                      ? overall?.marginLectures > 0
+                        ? "Lectures before dropping below 75%"
+                        : "Maintain attendance to stay eligible"
+                      : "Consecutive lectures to attend"}
+                  </span>
                 </div>
               </div>
 
-              {/* Statistics Grid */}
-              <div className="summary-metrics-grid">
-                <div className="metric-box total">
-                  <span className="metric-label">Total Conducted</span>
-                  <span className="metric-val">{data.overall?.totalLectures || 0}</span>
-                  <span className="metric-sub">Period Lectures</span>
+              {/* Subject-wise breakdown */}
+              <div className="ui-card">
+                <div className="ui-card-header">
+                  <h3>By subject</h3>
                 </div>
-                <div className="metric-box present">
-                  <span className="metric-label">Present</span>
-                  <span className="metric-val">{data.overall?.present || 0}</span>
-                  <span className="metric-sub">Attended Full</span>
-                </div>
-                <div className="metric-box late">
-                  <span className="metric-label">Late</span>
-                  <span className="metric-val">{data.overall?.late || 0}</span>
-                  <span className="metric-sub">Attended Late</span>
-                </div>
-                <div className="metric-box absent">
-                  <span className="metric-label">Absent</span>
-                  <span className="metric-val">{data.overall?.absent || 0}</span>
-                  <span className="metric-sub">Unattended</span>
-                </div>
-                <div className="metric-box excused">
-                  <span className="metric-label">Excused</span>
-                  <span className="metric-val">{data.overall?.excused || 0}</span>
-                  <span className="metric-sub">Authorized</span>
-                </div>
-              </div>
-
-              {/* Subject-Wise Breakdown */}
-              <div className="summary-section">
-                <h4>📚 Subject-Wise Attendance Breakdown</h4>
                 {data.subjectWise && data.subjectWise.length > 0 ? (
-                  <div className="table-wrapper">
-                    <table className="summary-table">
+                  <div className="ui-table-wrap">
+                    <table className="ui-table ssm-table">
                       <thead>
                         <tr>
                           <th>Subject</th>
                           <th>Type</th>
-                          <th>Conducted</th>
-                          <th>Attended</th>
-                          <th>Absent</th>
-                          <th>Percentage</th>
-                          <th>75% Status</th>
+                          <th className="num">Conducted</th>
+                          <th className="num">Attended</th>
+                          <th className="num">Absent</th>
+                          <th>Attendance</th>
+                          <th>Status</th>
                         </tr>
                       </thead>
                       <tbody>
                         {data.subjectWise.map((sub, idx) => (
                           <tr key={sub.subject?.id || idx}>
                             <td>
-                              <strong>{sub.subject?.name || "Subject"}</strong>
-                              <span className="sub-code-pill">
+                              <div className="ui-cell-primary">
+                                {sub.subject?.name || "Subject"}
+                              </div>
+                              <div className="ui-cell-sub ui-mono">
                                 {sub.subject?.code || "N/A"}
-                              </span>
+                              </div>
                             </td>
-                            <td>{sub.subject?.type || "Theory"}</td>
-                            <td>{sub.totalLectures}</td>
-                            <td>
-                              <span className="count-green">{sub.attended}</span>
+                            <td className="ssm-nowrap">{sub.subject?.type || "Theory"}</td>
+                            <td className="num">{sub.totalLectures}</td>
+                            <td className="num ssm-nowrap">
+                              {sub.attended}
                               {sub.late > 0 && (
-                                <small className="count-amber"> ({sub.late} late)</small>
+                                <span className="ssm-late"> ({sub.late} late)</span>
                               )}
                             </td>
+                            <td className="num">{sub.absent}</td>
                             <td>
-                              <span className="count-red">{sub.absent}</span>
-                            </td>
-                            <td>
-                              <strong
-                                className={
-                                  sub.isEligible ? "text-success" : "text-danger"
-                                }
-                              >
-                                {sub.percentage}%
-                              </strong>
+                              <div className="ssm-pct">
+                                <div
+                                  className={`ui-progress ${
+                                    sub.isEligible ? "success" : "danger"
+                                  }`}
+                                >
+                                  <span
+                                    style={{
+                                      width: `${Math.min(100, Math.max(0, sub.percentage || 0))}%`,
+                                    }}
+                                  />
+                                </div>
+                                <span className="ssm-pct-value">{sub.percentage}%</span>
+                              </div>
                             </td>
                             <td>
                               {sub.isEligible ? (
-                                <span className="status-pill pill-eligible">Eligible</span>
+                                <span className="ui-badge ui-badge-success">Eligible</span>
                               ) : (
-                                <span className="status-pill pill-defaulter" title={`Need ${sub.requiredLecturesTo75} lecture(s)`}>
+                                <span
+                                  className="ui-badge ui-badge-danger"
+                                  title={`Need ${sub.requiredLecturesTo75} lecture(s)`}
+                                >
                                   Defaulter (+{sub.requiredLecturesTo75})
                                 </span>
                               )}
@@ -222,39 +247,42 @@ function StudentSummaryModal({ studentId, onClose }) {
                     </table>
                   </div>
                 ) : (
-                  <p className="empty-sub-text">
-                    No period-wise attendance records logged for this student yet.
-                  </p>
+                  <div className="ui-empty ssm-empty">
+                    <p>No period-wise attendance recorded for this student yet.</p>
+                  </div>
                 )}
               </div>
 
-              {/* Legacy Attendance (Visibly Separated) */}
+              {/* Legacy daily attendance (kept separate) */}
               {data.legacy && data.legacy.totalDays > 0 && (
-                <div className="legacy-section">
-                  <div className="legacy-banner">
-                    <span className="legacy-icon">📜</span>
-                    <div>
-                      <h5>Historical Daily Attendance (Pre-Period System)</h5>
-                      <p>
-                        Recorded under daily attendance tracking prior to Phase 2 academic integration. Kept separate from period calculations.
-                      </p>
+                <div className="ui-card">
+                  <div className="ui-card-header">
+                    <div className="ssm-legacy-title">
+                      <History size={16} />
+                      <div>
+                        <h3>Daily attendance (legacy)</h3>
+                        <p>
+                          Recorded before period-wise tracking. Not included in the
+                          figures above.
+                        </p>
+                      </div>
                     </div>
                   </div>
-                  <div className="legacy-stats-row">
-                    <div className="legacy-chip">
-                      <span>Total Days</span>
+                  <div className="ssm-legacy-grid">
+                    <div className="ssm-legacy-item">
+                      <span>Total days</span>
                       <strong>{data.legacy.totalDays}</strong>
                     </div>
-                    <div className="legacy-chip">
-                      <span>Present Days</span>
-                      <strong className="text-success">{data.legacy.presentDays}</strong>
+                    <div className="ssm-legacy-item">
+                      <span>Present</span>
+                      <strong>{data.legacy.presentDays}</strong>
                     </div>
-                    <div className="legacy-chip">
-                      <span>Absent Days</span>
-                      <strong className="text-danger">{data.legacy.absentDays}</strong>
+                    <div className="ssm-legacy-item">
+                      <span>Absent</span>
+                      <strong>{data.legacy.absentDays}</strong>
                     </div>
-                    <div className="legacy-chip">
-                      <span>Legacy Rate</span>
+                    <div className="ssm-legacy-item">
+                      <span>Rate</span>
                       <strong>{data.legacy.percentage}%</strong>
                     </div>
                   </div>
@@ -264,8 +292,8 @@ function StudentSummaryModal({ studentId, onClose }) {
           )}
         </div>
 
-        <div className="modal-footer">
-          <button className="btn-secondary" onClick={onClose}>
+        <div className="ui-modal-footer">
+          <button type="button" className="ui-btn ui-btn-secondary" onClick={onClose}>
             Close
           </button>
         </div>

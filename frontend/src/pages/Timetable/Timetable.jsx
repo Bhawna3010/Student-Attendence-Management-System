@@ -1,5 +1,26 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  BookOpen,
+  CalendarClock,
+  CalendarDays,
+  CheckCircle2,
+  CircleAlert,
+  Clock,
+  Coffee,
+  LayoutGrid,
+  List,
+  MapPin,
+  Pencil,
+  Plus,
+  RefreshCw,
+  School,
+  Settings,
+  Trash2,
+  User,
+  Users,
+  X,
+} from "lucide-react";
 import "./Timetable.css";
 
 const API_BASE_URL = "http://localhost:5000";
@@ -498,139 +519,188 @@ function Timetable() {
     return { totalWeekly, activeSlots, uniqueTeachers, uniqueClasses };
   }, [displayedSlots, periodSlots, timetableSlots]);
 
+  // Presentation helpers (display only)
+  const subjectTone = (slot) => {
+    const key = String(slot.subjectId?._id || slot.subjectId?.code || slot.subjectId || "");
+    let hash = 0;
+    for (let i = 0; i < key.length; i += 1) {
+      hash = (hash * 31 + key.charCodeAt(i)) % 997;
+    }
+    return `tt-tone-${hash % 5}`;
+  };
+
+  const activeClassName =
+    filteredAvailableClasses.find((c) => c._id === effectiveClass)?.name || "";
+
+  const activeTeacherName =
+    selectedTeacher !== "all"
+      ? teachers.find((t) => t._id === selectedTeacher)?.name || ""
+      : "";
+
+  const gridSubtitle =
+    viewMode === "class"
+      ? activeClassName
+        ? `Class ${activeClassName}`
+        : "No class selected"
+      : isTeacher
+      ? "Your lectures this week"
+      : activeTeacherName
+      ? `Lectures taught by ${activeTeacherName}`
+      : "All faculty";
+
   return (
-    <div className="timetable-page">
-      {/* Top Header */}
-      <div className="timetable-header">
+    <div className="tt-page">
+      {/* Page header */}
+      <div className="ui-page-header">
         <div>
-          <Link to="/dashboard" className="timetable-back-btn">
-            ← Back to Dashboard
-          </Link>
-          <div className="timetable-title-group">
-            <h1>📅 Weekly Timetable Manager</h1>
-            <p>
-              {isAdmin
-                ? "Configure, resolve conflicts, and manage institutional master schedules."
-                : "View your authorized weekly teaching schedule and class timetable."}
-            </p>
-          </div>
+          <h1>Timetable</h1>
+          <p>
+            {isAdmin
+              ? "Plan weekly lectures and resolve scheduling conflicts."
+              : "Your weekly teaching schedule and class timetables."}
+          </p>
         </div>
 
-        <div className="timetable-header-actions">
+        <div className="ui-page-actions">
           <button
-            className="btn-secondary"
+            className="ui-btn ui-btn-secondary"
             onClick={() => setRefreshCounter((c) => c + 1)}
-            title="Reload Timetable"
+            title="Reload timetable"
           >
-            🔄 Refresh
+            <RefreshCw size={15} />
+            Refresh
           </button>
           {isAdmin && (
             <button
-              className="btn-primary"
+              className="ui-btn ui-btn-primary"
               onClick={() => handleOpenAdd(selectedDay, 1)}
             >
-              ➕ Schedule Lecture Slot
+              <Plus size={16} />
+              Add slot
             </button>
           )}
         </div>
       </div>
 
-      {/* Alert Banners */}
+      {/* Alerts */}
       {successMessage && (
-        <div className="alert-banner success">
-          <span>✅ {successMessage}</span>
+        <div className="ui-alert ui-alert-success" role="status">
+          <CheckCircle2 size={16} />
+          <div className="ui-alert-body">{successMessage}</div>
           <button
-            className="alert-close-btn"
+            className="ui-alert-close"
             onClick={() => setSuccessMessage("")}
+            aria-label="Dismiss"
           >
-            ×
+            <X size={14} />
           </button>
         </div>
       )}
 
       {errorMessage && (
-        <div className="alert-banner error">
-          <span>⚠️ {errorMessage}</span>
+        <div className="ui-alert ui-alert-danger" role="alert">
+          <CircleAlert size={16} />
+          <div className="ui-alert-body">{errorMessage}</div>
           <button
-            className="alert-close-btn"
+            className="ui-alert-close"
             onClick={() => setErrorMessage("")}
+            aria-label="Dismiss"
           >
-            ×
+            <X size={14} />
           </button>
         </div>
       )}
 
-      {/* Summary KPI Cards */}
-      <div className="timetable-stats-grid">
-        <div className="timetable-stat-card">
-          <div className="stat-icon">📖</div>
-          <div className="stat-content">
-            <span className="stat-label">Weekly Lectures</span>
-            <span className="stat-value">{stats.totalWeekly}</span>
+      {/* Summary */}
+      <div className="ui-stat-grid tt-stats">
+        <div className="ui-stat">
+          <div className="ui-stat-top">
+            <span className="ui-stat-label">Weekly lectures</span>
+            <span className="ui-stat-icon">
+              <BookOpen size={16} />
+            </span>
           </div>
+          <span className="ui-stat-value">{stats.totalWeekly}</span>
         </div>
 
-        <div className="timetable-stat-card">
-          <div className="stat-icon">⏰</div>
-          <div className="stat-content">
-            <span className="stat-label">Daily Periods</span>
-            <span className="stat-value">{stats.activeSlots}</span>
+        <div className="ui-stat">
+          <div className="ui-stat-top">
+            <span className="ui-stat-label">Periods per day</span>
+            <span className="ui-stat-icon neutral">
+              <Clock size={16} />
+            </span>
           </div>
+          <span className="ui-stat-value">{stats.activeSlots}</span>
         </div>
 
-        <div className="timetable-stat-card">
-          <div className="stat-icon">👨‍🏫</div>
-          <div className="stat-content">
-            <span className="stat-label">Scheduled Faculty</span>
-            <span className="stat-value">{stats.uniqueTeachers}</span>
+        <div className="ui-stat">
+          <div className="ui-stat-top">
+            <span className="ui-stat-label">Faculty scheduled</span>
+            <span className="ui-stat-icon neutral">
+              <Users size={16} />
+            </span>
           </div>
+          <span className="ui-stat-value">{stats.uniqueTeachers}</span>
         </div>
 
-        <div className="timetable-stat-card">
-          <div className="stat-icon">🏫</div>
-          <div className="stat-content">
-            <span className="stat-label">Active Classes</span>
-            <span className="stat-value">{stats.uniqueClasses}</span>
+        <div className="ui-stat">
+          <div className="ui-stat-top">
+            <span className="ui-stat-label">Classes with slots</span>
+            <span className="ui-stat-icon neutral">
+              <School size={16} />
+            </span>
           </div>
+          <span className="ui-stat-value">{stats.uniqueClasses}</span>
         </div>
       </div>
 
-      {/* Filter and View Controls Card */}
-      <div className="timetable-controls-card">
-        {/* View Mode Tabs */}
-        <div className="view-mode-tabs">
-          <button
-            className={`view-tab-btn ${viewMode === "class" ? "active" : ""}`}
-            onClick={() => setViewMode("class")}
-          >
-            🏫 Class-wise Grid
-          </button>
-          <button
-            className={`view-tab-btn ${viewMode === "teacher" ? "active" : ""}`}
-            onClick={() => setViewMode("teacher")}
-          >
-            👨‍🏫 {isTeacher ? "My Teaching Schedule" : "Faculty-wise Grid"}
-          </button>
-          <button
-            className={`view-tab-btn ${viewMode === "day" ? "active" : ""}`}
-            onClick={() => setViewMode("day")}
-          >
-            📆 Day-wise Overview
-          </button>
+      {/* View switcher + filters */}
+      <div className="ui-card tt-controls">
+        <div className="tt-controls-top">
+          <div className="ui-segmented tt-views" role="tablist" aria-label="Timetable view">
+            <button
+              role="tab"
+              aria-selected={viewMode === "class"}
+              className={viewMode === "class" ? "active" : ""}
+              onClick={() => setViewMode("class")}
+            >
+              <LayoutGrid size={14} />
+              By class
+            </button>
+            <button
+              role="tab"
+              aria-selected={viewMode === "teacher"}
+              className={viewMode === "teacher" ? "active" : ""}
+              onClick={() => setViewMode("teacher")}
+            >
+              <User size={14} />
+              {isTeacher ? "My schedule" : "By teacher"}
+            </button>
+            <button
+              role="tab"
+              aria-selected={viewMode === "day"}
+              className={viewMode === "day" ? "active" : ""}
+              onClick={() => setViewMode("day")}
+            >
+              <List size={14} />
+              By day
+            </button>
+          </div>
         </div>
 
-        {/* Dynamic Filters Grid */}
-        <div className="filters-grid">
+        <div className="ui-toolbar tt-filters">
           {/* Academic Session */}
-          <div className="filter-group">
-            <label>Academic Session</label>
+          <div className="ui-field">
+            <label className="ui-label" htmlFor="tt-f-session">Session</label>
             <select
+              id="tt-f-session"
+              className="ui-select"
               value={selectedSession}
               onChange={(e) => setSelectedSession(e.target.value)}
             >
               {sessions.map((s) => (
                 <option key={s._id} value={s._id}>
-                  {s.name} {s.isCurrent ? "★ (Current)" : ""}
+                  {s.name} {s.isCurrent ? "(Current)" : ""}
                 </option>
               ))}
             </select>
@@ -638,13 +708,15 @@ function Timetable() {
 
           {/* Department Filter (Admin view) */}
           {isAdmin && (
-            <div className="filter-group">
-              <label>Department</label>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="tt-f-dept">Department</label>
               <select
+                id="tt-f-dept"
+                className="ui-select"
                 value={selectedDept}
                 onChange={(e) => setSelectedDept(e.target.value)}
               >
-                <option value="all">All Departments</option>
+                <option value="all">All departments</option>
                 {departments.map((d) => (
                   <option key={d._id} value={d._id}>
                     {d.code} - {d.name}
@@ -656,14 +728,16 @@ function Timetable() {
 
           {/* Class Section Filter (Class View or Day View) */}
           {(viewMode === "class" || viewMode === "day") && (
-            <div className="filter-group">
-              <label>Class Section</label>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="tt-f-class">Class</label>
               <select
+                id="tt-f-class"
+                className="ui-select"
                 value={effectiveClass}
                 onChange={(e) => setSelectedClass(e.target.value)}
               >
                 {filteredAvailableClasses.length === 0 ? (
-                  <option value="">No Classes Available</option>
+                  <option value="">No classes available</option>
                 ) : (
                   filteredAvailableClasses.map((cls) => (
                     <option key={cls._id} value={cls._id}>
@@ -677,13 +751,15 @@ function Timetable() {
 
           {/* Semester Filter */}
           {viewMode === "class" && (
-            <div className="filter-group">
-              <label>Semester</label>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="tt-f-sem">Semester</label>
               <select
+                id="tt-f-sem"
+                className="ui-select"
                 value={selectedSemester}
                 onChange={(e) => setSelectedSemester(e.target.value)}
               >
-                <option value="all">All Semesters</option>
+                <option value="all">All semesters</option>
                 {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
                   <option key={sem} value={sem}>
                     Semester {sem}
@@ -695,13 +771,15 @@ function Timetable() {
 
           {/* Teacher Filter (Admin viewing Teacher Mode) */}
           {viewMode === "teacher" && isAdmin && (
-            <div className="filter-group">
-              <label>Faculty Member</label>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="tt-f-teacher">Teacher</label>
               <select
+                id="tt-f-teacher"
+                className="ui-select"
                 value={selectedTeacher}
                 onChange={(e) => setSelectedTeacher(e.target.value)}
               >
-                <option value="all">All Faculty</option>
+                <option value="all">All faculty</option>
                 {teachers.map((t) => (
                   <option key={t._id} value={t._id}>
                     {t.name} ({t.email})
@@ -713,9 +791,11 @@ function Timetable() {
 
           {/* Day Filter (Day View) */}
           {viewMode === "day" && (
-            <div className="filter-group">
-              <label>Day of Week</label>
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="tt-f-day">Day</label>
               <select
+                id="tt-f-day"
+                className="ui-select"
                 value={selectedDay}
                 onChange={(e) => setSelectedDay(e.target.value)}
               >
@@ -730,263 +810,313 @@ function Timetable() {
         </div>
       </div>
 
-      {/* Main Content Area: Weekly Matrix or Day-wise View */}
+      {/* Main content */}
       {loading ? (
-        <div className="empty-state-card">
-          <div className="empty-state-icon">⏳</div>
-          <h3>Loading Timetable Matrix...</h3>
-          <p>Synchronizing schedule with institutional database.</p>
+        <div className="ui-card">
+          <div className="ui-loading">
+            <span className="ui-spinner" />
+            Loading timetable...
+          </div>
         </div>
       ) : periodSlots.length === 0 ? (
-        <div className="empty-state-card">
-          <div className="empty-state-icon">⏰</div>
-          <h3>No Period Slots Configured</h3>
-          <p>
-            Please set up institutional period slots in the Academic Masters
-            console before scheduling timetable slots.
-          </p>
-          {isAdmin && (
-            <Link to="/academic" className="btn-primary">
-              🏛️ Go to Academic Console
-            </Link>
-          )}
+        <div className="ui-card">
+          <div className="ui-empty">
+            <div className="ui-empty-icon">
+              <CalendarClock size={20} />
+            </div>
+            <h3>No periods configured</h3>
+            <p>
+              Set up period slots in Academic setup before scheduling lectures.
+            </p>
+            {isAdmin && (
+              <Link to="/academic" className="ui-btn ui-btn-primary tt-empty-action">
+                <Settings size={15} />
+                Open Academic setup
+              </Link>
+            )}
+          </div>
         </div>
       ) : viewMode === "day" ? (
         /* ==================== DAY-WISE VIEW ==================== */
-        <div className="day-view-container">
+        <div className="ui-card">
+          <div className="ui-card-header">
+            <div>
+              <h3>{selectedDay}</h3>
+              <p>{activeClassName ? `Class ${activeClassName}` : "All classes"}</p>
+            </div>
+            <span className="ui-badge">
+              {displayedSlots.length} {displayedSlots.length === 1 ? "lecture" : "lectures"}
+            </span>
+          </div>
+
           {displayedSlots.length === 0 ? (
-            <div className="empty-state-card">
-              <div className="empty-state-icon">📅</div>
-              <h3>No Lectures Scheduled for {selectedDay}</h3>
-              <p>There are no active timetable slots scheduled for this day.</p>
+            <div className="ui-empty">
+              <div className="ui-empty-icon">
+                <CalendarDays size={20} />
+              </div>
+              <h3>No lectures on {selectedDay}</h3>
+              <p>There are no active timetable slots for this day.</p>
               {isAdmin && (
                 <button
-                  className="btn-primary"
+                  className="ui-btn ui-btn-primary tt-empty-action"
                   onClick={() => handleOpenAdd(selectedDay, 1)}
                 >
-                  ➕ Schedule First Lecture
+                  <Plus size={16} />
+                  Add slot
                 </button>
               )}
             </div>
           ) : (
-            displayedSlots.map((slot) => {
-              const pSlot = periodSlots.find(
-                (p) => Number(p.periodNumber) === Number(slot.periodNumber)
-              );
-              return (
-                <div key={slot._id} className="day-slot-row">
-                  <div className="day-slot-time">
-                    <span className="period-title">
-                      {pSlot ? pSlot.name : `Period ${slot.periodNumber}`}
-                    </span>
-                    <span className="period-timing">
-                      {pSlot ? `${pSlot.startTime} – ${pSlot.endTime}` : "—"}
-                    </span>
-                  </div>
-
-                  <div className="day-slot-main">
-                    <span className="slot-subject">
-                      {slot.subjectId?.name} ({slot.subjectId?.code})
-                    </span>
-                    <span className="slot-teacher">
-                      👨‍🏫 {slot.teacherId?.name}
-                    </span>
-                    <span className="slot-class">
-                      🏫 {slot.classSectionId?.name}
-                    </span>
-                  </div>
-
-                  <div className="slot-badges-row">
-                    <span className="badge-room">
-                      📍 {slot.roomNo || "Main Hall"}
-                    </span>
-                    <span className="badge-type">
-                      {slot.subjectId?.type || "Theory"}
-                    </span>
-                  </div>
-
-                  {isAdmin && (
-                    <div className="slot-actions">
-                      <button
-                        className="slot-action-btn edit"
-                        onClick={() => handleOpenEdit(slot)}
-                        title="Edit slot"
-                      >
-                        ✏️
-                      </button>
-                      <button
-                        className="slot-action-btn delete"
-                        onClick={() => handleDeleteSlot(slot)}
-                        title="Cancel slot"
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })
+            <div className="ui-table-wrap">
+              <table className="ui-table tt-day-table">
+                <thead>
+                  <tr>
+                    <th>Period</th>
+                    <th>Subject</th>
+                    <th>Teacher</th>
+                    <th>Class</th>
+                    <th>Room</th>
+                    <th>Type</th>
+                    {isAdmin && <th className="tt-col-actions" aria-label="Actions" />}
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayedSlots.map((slot) => {
+                    const pSlot = periodSlots.find(
+                      (p) => Number(p.periodNumber) === Number(slot.periodNumber)
+                    );
+                    return (
+                      <tr key={slot._id}>
+                        <td>
+                          <div className="ui-cell-primary">
+                            {pSlot ? pSlot.name : `Period ${slot.periodNumber}`}
+                          </div>
+                          <div className="ui-cell-sub tt-time">
+                            {pSlot ? `${pSlot.startTime} – ${pSlot.endTime}` : "—"}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="ui-cell-primary">{slot.subjectId?.name}</div>
+                          <div className="ui-cell-sub ui-mono">{slot.subjectId?.code}</div>
+                        </td>
+                        <td>{slot.teacherId?.name}</td>
+                        <td>{slot.classSectionId?.name}</td>
+                        <td>{slot.roomNo || "Main Hall"}</td>
+                        <td>
+                          <span className="ui-badge">{slot.subjectId?.type || "Theory"}</span>
+                        </td>
+                        {isAdmin && (
+                          <td className="tt-col-actions">
+                            <div className="tt-row-actions">
+                              <button
+                                className="ui-btn ui-btn-ghost ui-btn-icon ui-btn-sm"
+                                onClick={() => handleOpenEdit(slot)}
+                                title="Edit slot"
+                                aria-label="Edit slot"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                className="ui-btn ui-btn-ghost ui-btn-icon ui-btn-sm tt-btn-delete"
+                                onClick={() => handleDeleteSlot(slot)}
+                                title="Cancel slot"
+                                aria-label="Cancel slot"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       ) : (
         /* ==================== WEEKLY GRID VIEW ==================== */
-        <div className="timetable-grid-container">
-          <table className="timetable-table">
-            <thead>
-              <tr>
-                <th className="period-col-header">Period / Time</th>
-                {DAYS_OF_WEEK.map((day) => (
-                  <th key={day}>{day}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {periodSlots.map((slot) => {
-                const isBreak = slot.isBreak === true;
+        <div className="ui-card tt-grid-card">
+          <div className="ui-card-header">
+            <div>
+              <h3>Weekly schedule</h3>
+              <p>{gridSubtitle}</p>
+            </div>
+            <span className="ui-badge">
+              {displayedSlots.length} {displayedSlots.length === 1 ? "lecture" : "lectures"}
+            </span>
+          </div>
 
-                if (isBreak) {
+          <div className="tt-grid-scroll">
+            <table className="tt-grid">
+              <thead>
+                <tr>
+                  <th className="tt-period-col">Period</th>
+                  {DAYS_OF_WEEK.map((day) => (
+                    <th key={day}>{day}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {periodSlots.map((slot) => {
+                  const isBreak = slot.isBreak === true;
+
+                  if (isBreak) {
+                    return (
+                      <tr key={slot._id} className="tt-break-row">
+                        <td className="tt-period-cell">
+                          <span className="tt-period-name">{slot.name}</span>
+                          <span className="tt-time">
+                            {slot.startTime} – {slot.endTime}
+                          </span>
+                        </td>
+                        <td colSpan={6} className="tt-break-cell">
+                          <span className="tt-break-label">
+                            <Coffee size={14} />
+                            {slot.name}
+                            <span className="tt-time">
+                              {slot.startTime} – {slot.endTime}
+                            </span>
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  }
+
                   return (
-                    <tr key={slot._id} className="break-row">
-                      <td className="period-cell">
-                        <span className="period-title">{slot.name}</span>
-                        <span className="period-timing">
+                    <tr key={slot._id}>
+                      {/* Period timing row header */}
+                      <td className="tt-period-cell">
+                        <span className="tt-period-name">{slot.name}</span>
+                        <span className="tt-time">
                           {slot.startTime} – {slot.endTime}
                         </span>
                       </td>
-                      <td colSpan={6} className="break-full-cell">
-                        <span className="break-badge">
-                          ☕ {slot.name} ({slot.startTime} – {slot.endTime})
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                }
 
-                return (
-                  <tr key={slot._id}>
-                    {/* Period Timing Row Header */}
-                    <td className="period-cell">
-                      <span className="period-title">{slot.name}</span>
-                      <span className="period-timing">
-                        {slot.startTime} – {slot.endTime}
-                      </span>
-                    </td>
+                      {/* Monday to Saturday columns */}
+                      {DAYS_OF_WEEK.map((day) => {
+                        const currentSlot = getSlotForCell(day, slot.periodNumber);
 
-                    {/* Monday to Saturday Columns */}
-                    {DAYS_OF_WEEK.map((day) => {
-                      const currentSlot = getSlotForCell(day, slot.periodNumber);
-
-                      return (
-                        <td key={`${day}-${slot.periodNumber}`}>
-                          {currentSlot ? (
-                            <div className="slot-card">
-                              <div>
-                                <div className="slot-subject">
+                        return (
+                          <td key={`${day}-${slot.periodNumber}`} className="tt-cell">
+                            {currentSlot ? (
+                              <div className={`tt-slot ${subjectTone(currentSlot)}`}>
+                                <div className="tt-slot-subject">
                                   {currentSlot.subjectId?.name || "Subject"}
                                 </div>
-                                <div className="slot-subject-code">
-                                  {currentSlot.subjectId?.code}
-                                </div>
-                              </div>
+                                {currentSlot.subjectId?.code && (
+                                  <div className="tt-slot-code">
+                                    {currentSlot.subjectId?.code}
+                                  </div>
+                                )}
 
-                              <div className="slot-meta">
-                                <div className="slot-teacher">
-                                  <span>👤</span>
-                                  <span>{currentSlot.teacherId?.name}</span>
+                                <div className="tt-slot-meta">
+                                  <span>
+                                    <User size={12} />
+                                    <span className="tt-ellipsis">
+                                      {currentSlot.teacherId?.name}
+                                    </span>
+                                  </span>
+                                  {viewMode === "teacher" && (
+                                    <span>
+                                      <School size={12} />
+                                      <span className="tt-ellipsis">
+                                        {currentSlot.classSectionId?.name}
+                                      </span>
+                                    </span>
+                                  )}
+                                  <span>
+                                    <MapPin size={12} />
+                                    <span className="tt-ellipsis">
+                                      {currentSlot.roomNo || "Main Hall"}
+                                    </span>
+                                    <span className="tt-slot-type">
+                                      {currentSlot.subjectId?.type || "Theory"}
+                                    </span>
+                                  </span>
                                 </div>
-                                {viewMode === "teacher" && (
-                                  <div className="slot-class">
-                                    🏫 {currentSlot.classSectionId?.name}
+
+                                {isAdmin && (
+                                  <div className="tt-slot-actions">
+                                    <button
+                                      className="tt-icon-btn"
+                                      onClick={() => handleOpenEdit(currentSlot)}
+                                      title="Edit slot"
+                                      aria-label="Edit slot"
+                                    >
+                                      <Pencil size={12} />
+                                    </button>
+                                    <button
+                                      className="tt-icon-btn tt-icon-btn-danger"
+                                      onClick={() => handleDeleteSlot(currentSlot)}
+                                      title="Cancel slot"
+                                      aria-label="Cancel slot"
+                                    >
+                                      <Trash2 size={12} />
+                                    </button>
                                   </div>
                                 )}
                               </div>
-
-                              <div className="slot-badges-row">
-                                <span className="badge-room">
-                                  📍 {currentSlot.roomNo || "Main Hall"}
-                                </span>
-                                <span className="badge-type">
-                                  {currentSlot.subjectId?.type || "Theory"}
-                                </span>
-                              </div>
-
-                              {isAdmin && (
-                                <div className="slot-actions">
-                                  <button
-                                    className="slot-action-btn edit"
-                                    onClick={() => handleOpenEdit(currentSlot)}
-                                    title="Edit slot"
-                                  >
-                                    ✏️
-                                  </button>
-                                  <button
-                                    className="slot-action-btn delete"
-                                    onClick={() => handleDeleteSlot(currentSlot)}
-                                    title="Cancel slot"
-                                  >
-                                    🗑️
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="empty-slot-container">
-                              {isAdmin ? (
-                                <button
-                                  className="btn-add-slot"
-                                  onClick={() =>
-                                    handleOpenAdd(day, slot.periodNumber)
-                                  }
-                                >
-                                  + Add
-                                </button>
-                              ) : (
-                                <span className="empty-placeholder">—</span>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                            ) : isAdmin ? (
+                              <button
+                                className="tt-add-btn"
+                                onClick={() => handleOpenAdd(day, slot.periodNumber)}
+                                aria-label={`Add slot on ${day}, ${slot.name}`}
+                              >
+                                <Plus size={13} />
+                                Add
+                              </button>
+                            ) : null}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
       {/* Add / Edit Timetable Slot Modal (Admin Only) */}
       {showModal && isAdmin && (
-        <div className="modal-overlay">
-          <div className="modal-dialog">
-            <div className="modal-header">
-              <h2>
-                {modalMode === "add"
-                  ? "➕ Schedule New Timetable Slot"
-                  : "✏️ Modify Timetable Slot"}
-              </h2>
+        <div className="ui-modal-backdrop">
+          <div className="ui-modal" role="dialog" aria-modal="true" aria-labelledby="tt-modal-title">
+            <div className="ui-modal-header">
+              <div>
+                <h2 id="tt-modal-title">
+                  {modalMode === "add" ? "Add timetable slot" : "Edit timetable slot"}
+                </h2>
+                <p>Conflicts with classes, teachers and rooms are checked on save.</p>
+              </div>
               <button
-                className="modal-close-btn"
+                type="button"
+                className="ui-btn ui-btn-ghost ui-btn-icon ui-btn-sm"
                 onClick={() => setShowModal(false)}
+                aria-label="Close"
               >
-                ✕
+                <X size={16} />
               </button>
             </div>
 
-            <form onSubmit={handleModalSubmit}>
-              <div className="modal-body">
+            <form onSubmit={handleModalSubmit} className="tt-modal-form">
+              <div className="ui-modal-body">
                 {modalError && (
-                  <div className="alert-banner error">
-                    <span>⚠️ {modalError}</span>
+                  <div className="ui-alert ui-alert-danger" role="alert">
+                    <CircleAlert size={16} />
+                    <div className="ui-alert-body">{modalError}</div>
                   </div>
                 )}
 
-                <div className="modal-form-grid">
+                <div className="ui-form-grid">
                   {/* Academic Session */}
-                  <div className="filter-group">
-                    <label>Academic Session *</label>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="tt-m-session">Session</label>
                     <select
+                      id="tt-m-session"
+                      className="ui-select"
                       value={formData.academicSessionId}
                       onChange={(e) =>
                         setFormData({
@@ -996,19 +1126,21 @@ function Timetable() {
                       }
                       required
                     >
-                      <option value="">Select Session</option>
+                      <option value="">Select session</option>
                       {sessions.map((s) => (
                         <option key={s._id} value={s._id}>
-                          {s.name} {s.isCurrent ? "★" : ""}
+                          {s.name} {s.isCurrent ? "(Current)" : ""}
                         </option>
                       ))}
                     </select>
                   </div>
 
                   {/* Class Section */}
-                  <div className="filter-group">
-                    <label>Class Section *</label>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="tt-m-class">Class</label>
                     <select
+                      id="tt-m-class"
+                      className="ui-select"
                       value={formData.classSectionId}
                       onChange={(e) =>
                         setFormData({
@@ -1020,7 +1152,7 @@ function Timetable() {
                       }
                       required
                     >
-                      <option value="">Select Class</option>
+                      <option value="">Select class</option>
                       {classSections
                         .filter((c) => c.status !== "Archived")
                         .map((c) => (
@@ -1032,9 +1164,11 @@ function Timetable() {
                   </div>
 
                   {/* Subject */}
-                  <div className="filter-group">
-                    <label>Subject *</label>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="tt-m-subject">Subject</label>
                     <select
+                      id="tt-m-subject"
+                      className="ui-select"
                       value={formData.subjectId}
                       onChange={(e) =>
                         setFormData({
@@ -1045,7 +1179,7 @@ function Timetable() {
                       }
                       required
                     >
-                      <option value="">Select Subject</option>
+                      <option value="">Select subject</option>
                       {modalAvailableSubjects.map((sub) => (
                         <option key={sub._id} value={sub._id}>
                           {sub.name} ({sub.code}) — {sub.type}
@@ -1055,9 +1189,11 @@ function Timetable() {
                   </div>
 
                   {/* Teacher */}
-                  <div className="filter-group">
-                    <label>Assigned Faculty *</label>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="tt-m-teacher">Teacher</label>
                     <select
+                      id="tt-m-teacher"
+                      className="ui-select"
                       value={formData.teacherId}
                       onChange={(e) =>
                         setFormData({
@@ -1067,7 +1203,7 @@ function Timetable() {
                       }
                       required
                     >
-                      <option value="">Select Faculty</option>
+                      <option value="">Select teacher</option>
                       {modalAvailableTeachers.map((t) => (
                         <option key={t._id} value={t._id}>
                           {t.name} ({t.email})
@@ -1077,9 +1213,11 @@ function Timetable() {
                   </div>
 
                   {/* Day of Week */}
-                  <div className="filter-group">
-                    <label>Day of Week *</label>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="tt-m-day">Day</label>
                     <select
+                      id="tt-m-day"
+                      className="ui-select"
                       value={formData.dayOfWeek}
                       onChange={(e) =>
                         setFormData({
@@ -1098,9 +1236,11 @@ function Timetable() {
                   </div>
 
                   {/* Period Slot */}
-                  <div className="filter-group">
-                    <label>Period Slot *</label>
+                  <div className="ui-field">
+                    <label className="ui-label" htmlFor="tt-m-period">Period</label>
                     <select
+                      id="tt-m-period"
+                      className="ui-select"
                       value={formData.periodNumber}
                       onChange={(e) =>
                         setFormData({
@@ -1121,38 +1261,40 @@ function Timetable() {
                   </div>
 
                   {/* Room Number */}
-                  <div className="filter-group" style={{ gridColumn: "span 2" }}>
-                    <label>Room Number / Lab Identifier</label>
+                  <div className="ui-field tt-span-full">
+                    <label className="ui-label" htmlFor="tt-m-room">Room</label>
                     <input
+                      id="tt-m-room"
                       type="text"
+                      className="ui-input"
                       value={formData.roomNo}
                       onChange={(e) =>
                         setFormData({ ...formData, roomNo: e.target.value })
                       }
-                      placeholder="e.g. Room-204, AI Lab, Seminar Hall"
+                      placeholder="e.g. Room 204, AI Lab"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="modal-footer">
+              <div className="ui-modal-footer">
                 <button
                   type="button"
-                  className="btn-secondary"
+                  className="ui-btn ui-btn-secondary"
                   onClick={() => setShowModal(false)}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="btn-primary"
+                  className="ui-btn ui-btn-primary"
                   disabled={modalSubmitting}
                 >
                   {modalSubmitting
-                    ? "Validating & Scheduling..."
+                    ? "Saving..."
                     : modalMode === "add"
-                    ? "✅ Confirm Schedule Slot"
-                    : "💾 Update Schedule Slot"}
+                    ? "Add slot"
+                    : "Save changes"}
                 </button>
               </div>
             </form>

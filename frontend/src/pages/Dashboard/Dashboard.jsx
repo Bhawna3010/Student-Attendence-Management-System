@@ -1,5 +1,30 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useState, useEffect, useCallback } from "react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  Archive,
+  BarChart3,
+  BookOpen,
+  Building2,
+  CalendarDays,
+  CalendarX,
+  Check,
+  CheckCircle2,
+  ChevronRight,
+  ClipboardCheck,
+  Clock,
+  GraduationCap,
+  Landmark,
+  Layers,
+  MapPin,
+  RefreshCw,
+  ShieldCheck,
+  TrendingUp,
+  UserCog,
+  Users,
+  XCircle,
+} from "lucide-react";
 import { getAuthHeaders, API_BASE_URL } from "../../utils/api";
 import "./Dashboard.css";
 
@@ -22,6 +47,80 @@ const formatDate = (dateStr) => {
   }
   return dateStr;
 };
+
+// Visual tone for an attendance percentage (75% threshold)
+const rateTone = (pct) => (Number(pct) >= 75 ? "success" : "danger");
+
+// Badge variant for an attendance record status
+const statusBadge = (status) =>
+  status === "Present"
+    ? "ui-badge-success"
+    : status === "Absent"
+    ? "ui-badge-danger"
+    : status === "Late"
+    ? "ui-badge-warning"
+    : "ui-badge-info";
+
+// Percentage cell: value + thin progress bar
+function RateBar({ value }) {
+  const pct = Number(value) || 0;
+  return (
+    <div className="dash-rate">
+      <span className={`dash-rate-value ${rateTone(pct)}`}>{value ?? 0}%</span>
+      <div className={`ui-progress ${rateTone(pct)}`}>
+        <span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ label, value, hint, icon: Icon, tone = "", valueClass = "" }) {
+  return (
+    <div className="ui-stat">
+      <div className="ui-stat-top">
+        <span className="ui-stat-label">{label}</span>
+        <span className={`ui-stat-icon ${tone}`}>
+          <Icon size={17} />
+        </span>
+      </div>
+      <div className={`ui-stat-value dash-num ${valueClass}`}>{value}</div>
+      {hint && <div className="ui-stat-hint">{hint}</div>}
+    </div>
+  );
+}
+
+function QuickActions({ title, items }) {
+  return (
+    <div className="ui-card">
+      <div className="ui-card-header">
+        <h2>{title}</h2>
+      </div>
+      <nav className="dash-actions">
+        {items.map(({ to, label, icon: Icon }) => (
+          <Link key={to + label} to={to} className="dash-action">
+            <span className="dash-action-icon">
+              <Icon size={16} />
+            </span>
+            <span className="dash-action-label">{label}</span>
+            <ChevronRight size={16} className="dash-action-arrow" />
+          </Link>
+        ))}
+      </nav>
+    </div>
+  );
+}
+
+function EmptyState({ icon: Icon, title, text }) {
+  return (
+    <div className="ui-empty">
+      <span className="ui-empty-icon">
+        <Icon size={20} />
+      </span>
+      {title && <h3>{title}</h3>}
+      {text && <p>{text}</p>}
+    </div>
+  );
+}
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -129,542 +228,423 @@ function Dashboard() {
 
   const todayStr = getTodayDateString();
 
+  const subtitle = isAdmin
+    ? "Institution-wide attendance overview"
+    : isTeacher
+    ? "Your classes and today's lectures"
+    : "Your attendance and schedule";
+
   return (
-    <div className="dashboard">
-      {/* Role-Aware Sidebar */}
-      <aside className="sidebar">
-        <h2 className="logo">📚 Attendify</h2>
-
-        <nav>
-          <Link to="/dashboard" className="active">
-            🏠 Dashboard
-          </Link>
-
-          {!isStudent && (
-            <>
-              <Link to="/students">👨‍🎓 Students</Link>
-              <Link to="/attendance">📋 Attendance</Link>
-              <Link to="/reports">📊 Reports</Link>
-              <Link to="/timetable">📅 Timetable</Link>
-            </>
+    <div className="dash">
+      {/* Page header */}
+      <header className="ui-page-header">
+        <div>
+          <h1>Welcome back, {userName}</h1>
+          <p>
+            {subtitle} &middot; {formatDate(todayStr)}
+          </p>
+        </div>
+        <div className="ui-page-actions">
+          {isAdmin && dashboardData?.academicSession?.name && (
+            <span className="ui-badge">
+              <CalendarDays size={13} />
+              Session {dashboardData.academicSession.name}
+              {dashboardData.academicSession.isCurrent && " (current)"}
+            </span>
           )}
+          <button
+            type="button"
+            className="ui-btn ui-btn-secondary"
+            onClick={fetchDashboardData}
+            disabled={loading}
+            title="Refresh dashboard"
+          >
+            <RefreshCw size={16} className={loading ? "dash-spin" : ""} />
+            Refresh
+          </button>
+        </div>
+      </header>
 
-          {isAdmin && (
-            <>
-              <Link to="/academic">🏛️ Academic Masters</Link>
-              <Link to="/users">👥 Manage Users</Link>
-              <Link to="/audit-logs">🛡️ Audit Logs</Link>
-            </>
-          )}
+      {/* Error */}
+      {error && (
+        <div className="ui-alert ui-alert-danger dash-alert">
+          <AlertCircle size={18} />
+          <div className="ui-alert-body">{error}</div>
+          <button
+            type="button"
+            className="ui-btn ui-btn-danger-outline ui-btn-sm"
+            onClick={fetchDashboardData}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
-          {isStudent && (
-            <>
-              <Link to="/timetable">📅 My Timetable</Link>
-            </>
-          )}
-        </nav>
-
-        <button className="logout-btn" onClick={handleLogout}>
-          🚪 Logout
-        </button>
-      </aside>
-
-      {/* Main Content */}
-      <main className="main-content">
-        {/* Topbar */}
-        <header className="topbar">
-          <div>
-            <h1>
-              {isAdmin
-                ? "Institution Administrator Console"
-                : isTeacher
-                ? "Faculty Attendance Dashboard"
-                : "Student Academic Portal"}
-            </h1>
-            <p>
-              Welcome back, <strong>{userName}</strong> 👋 &bull; Today:{" "}
-              {formatDate(todayStr)}
-            </p>
+      {/* Loading */}
+      {loading && (
+        <div className="ui-card">
+          <div className="ui-loading">
+            <span className="ui-spinner" />
+            Loading dashboard...
           </div>
+        </div>
+      )}
 
-          <div className="topbar-right">
-            <button
-              className="topbar-refresh-btn"
-              onClick={fetchDashboardData}
-              title="Refresh dashboard metrics"
-            >
-              🔄 Refresh
-            </button>
+      {/* ========================================================= */}
+      {/* VIEW 1: ADMINISTRATOR                                      */}
+      {/* ========================================================= */}
+      {isAdmin && !loading && dashboardData && (
+        <>
+          {/* Today's attendance */}
+          <section className="ui-stat-grid dash-grid-4">
+            <StatCard
+              label="Attendance today"
+              value={`${dashboardData.todayAttendance?.percentage ?? 0}%`}
+              valueClass={rateTone(dashboardData.todayAttendance?.percentage ?? 0)}
+              hint={`${dashboardData.todayAttendance?.totalMarked ?? 0} records marked`}
+              icon={TrendingUp}
+            />
+            <StatCard
+              label="Present"
+              value={dashboardData.todayAttendance?.present ?? 0}
+              hint="Marked present today"
+              icon={CheckCircle2}
+              tone="success"
+            />
+            <StatCard
+              label="Late"
+              value={dashboardData.todayAttendance?.late ?? 0}
+              hint="Counted as attended"
+              icon={Clock}
+              tone="warning"
+            />
+            <StatCard
+              label="Absent / excused"
+              value={
+                (dashboardData.todayAttendance?.absent ?? 0) +
+                (dashboardData.todayAttendance?.excused ?? 0)
+              }
+              hint={`${dashboardData.todayAttendance?.absent ?? 0} absent · ${
+                dashboardData.todayAttendance?.excused ?? 0
+              } excused`}
+              icon={XCircle}
+              tone="danger"
+            />
+          </section>
 
-            <div className="profile">
-              <div className="profile-avatar">{avatarLetter}</div>
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                  <strong>{userName}</strong>
-                  <span
-                    className={`role-badge ${
-                      isAdmin ? "role-admin" : isTeacher ? "role-teacher" : "role-student"
-                    }`}
-                  >
-                    {isAdmin ? "Admin" : isTeacher ? "Faculty" : "Student"}
-                  </span>
-                </div>
-                <span>{user?.email}</span>
-              </div>
-            </div>
+          {/* Institution counts */}
+          <section className="ui-stat-grid dash-grid-5">
+            <StatCard
+              label="Students"
+              value={dashboardData.counts?.totalStudents ?? 0}
+              icon={GraduationCap}
+              tone="neutral"
+            />
+            <StatCard
+              label="Faculty"
+              value={dashboardData.counts?.totalTeachers ?? 0}
+              icon={Users}
+              tone="neutral"
+            />
+            <StatCard
+              label="Departments"
+              value={dashboardData.counts?.totalDepartments ?? 0}
+              icon={Building2}
+              tone="neutral"
+            />
+            <StatCard
+              label="Class sections"
+              value={dashboardData.counts?.totalClassSections ?? 0}
+              icon={Layers}
+              tone="neutral"
+            />
+            <StatCard
+              label="Subjects"
+              value={dashboardData.counts?.totalSubjects ?? 0}
+              icon={BookOpen}
+              tone="neutral"
+            />
+          </section>
 
-            <button
-              className="topbar-logout-btn"
-              onClick={handleLogout}
-              title="Logout from account"
-            >
-              🚪 Logout
-            </button>
-          </div>
-        </header>
-
-        {/* Loading and Error Feedback */}
-        {error && (
-          <div className="dashboard-alert error">
-            <span>⚠️ {error}</span>
-            <button className="dashboard-retry-btn" onClick={fetchDashboardData}>
-              Retry
-            </button>
-          </div>
-        )}
-
-        {loading && (
-          <div className="dashboard-alert loading">
-            <span>⏳ Fetching real-time institutional metrics from MongoDB Atlas...</span>
-          </div>
-        )}
-
-        {/* ========================================================= */}
-        {/* VIEW 1: ADMINISTRATOR INSTITUTIONAL DASHBOARD             */}
-        {/* ========================================================= */}
-        {isAdmin && !loading && dashboardData && (
-          <>
-            {/* Academic Masters Overview (6 KPI Cards) */}
-            <section className="stats stats-6">
-              <div className="stat-card">
-                <div className="stat-icon">👨‍🎓</div>
+          <section className="ui-grid-main-side">
+            {/* Class-wise summary */}
+            <div className="ui-card">
+              <div className="ui-card-header">
                 <div>
-                  <p>Students</p>
-                  <h2>{dashboardData.counts?.totalStudents ?? 0}</h2>
-                  <div className="today-subtext">Enrolled in roster</div>
+                  <h2>Class-wise attendance</h2>
+                  <p>Today's marking by class section</p>
                 </div>
+                <span className="ui-badge">
+                  {dashboardData.classWiseSummary?.length ?? 0} classes
+                </span>
               </div>
 
-              <div className="stat-card">
-                <div className="stat-icon">👨‍🏫</div>
-                <div>
-                  <p>Faculty</p>
-                  <h2>{dashboardData.counts?.totalTeachers ?? 0}</h2>
-                  <div className="today-subtext">Approved teachers</div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">🏛️</div>
-                <div>
-                  <p>Session</p>
-                  <h2 style={{ fontSize: "18px" }}>
-                    {dashboardData.academicSession?.name || "Active"}
-                  </h2>
-                  <div className="today-subtext">
-                    {dashboardData.academicSession?.isCurrent ? "★ Current Term" : "Standard"}
-                  </div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">🏢</div>
-                <div>
-                  <p>Departments</p>
-                  <h2>{dashboardData.counts?.totalDepartments ?? 0}</h2>
-                  <div className="today-subtext">Active departments</div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">🏫</div>
-                <div>
-                  <p>Class Sections</p>
-                  <h2>{dashboardData.counts?.totalClassSections ?? 0}</h2>
-                  <div className="today-subtext">Active cohorts</div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">📖</div>
-                <div>
-                  <p>Subjects</p>
-                  <h2>{dashboardData.counts?.totalSubjects ?? 0}</h2>
-                  <div className="today-subtext">Curriculum modules</div>
-                </div>
-              </div>
-            </section>
-
-            {/* Today's Attendance Performance (4 Cards) */}
-            <section className="stats">
-              <div className="stat-card">
-                <div className="stat-icon">📈</div>
-                <div>
-                  <p>Today's Attendance Rate</p>
-                  <h2
-                    style={{
-                      color:
-                        dashboardData.todayAttendance?.percentage >= 75
-                          ? "#16a34a"
-                          : "#dc2626",
-                    }}
-                  >
-                    {dashboardData.todayAttendance?.percentage ?? 0}%
-                  </h2>
-                  <div className="today-subtext">
-                    {dashboardData.todayAttendance?.totalMarked ?? 0} total records today
-                  </div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">✅</div>
-                <div>
-                  <p>Present</p>
-                  <h2>{dashboardData.todayAttendance?.present ?? 0}</h2>
-                  <div className="today-subtext">On-time attendees</div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">⚠️</div>
-                <div>
-                  <p>Late</p>
-                  <h2>{dashboardData.todayAttendance?.late ?? 0}</h2>
-                  <div className="today-subtext">Counted towards attendance</div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">❌</div>
-                <div>
-                  <p>Absent / Excused</p>
-                  <h2>
-                    {(dashboardData.todayAttendance?.absent ?? 0) +
-                      (dashboardData.todayAttendance?.excused ?? 0)}
-                  </h2>
-                  <div className="today-subtext">
-                    {dashboardData.todayAttendance?.absent ?? 0} Absent &bull;{" "}
-                    {dashboardData.todayAttendance?.excused ?? 0} Excused
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Main Content Grid: Class Summary & Defaulter Watchlist */}
-            <section className="dashboard-grid">
-              {/* Class-Wise Attendance Summary */}
-              <div className="dashboard-card">
-                <div className="section-heading">
-                  <h2>Class Cohort Attendance Summary</h2>
-                  <span>{dashboardData.classWiseSummary?.length ?? 0} Classes</span>
-                </div>
-
-                <div className="dashboard-table-container">
-                  <table>
+              {dashboardData.classWiseSummary && dashboardData.classWiseSummary.length > 0 ? (
+                <div className="ui-table-wrap">
+                  <table className="ui-table">
                     <thead>
                       <tr>
-                        <th>Class Section</th>
-                        <th>Students</th>
-                        <th>Marked Today</th>
-                        <th>Present / Late</th>
-                        <th>Absent</th>
-                        <th>Today Rate</th>
+                        <th>Class</th>
+                        <th className="num">Students</th>
+                        <th className="num">Marked</th>
+                        <th className="num">Present</th>
+                        <th className="num">Absent</th>
+                        <th className="dash-col-rate">Rate</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {dashboardData.classWiseSummary &&
-                      dashboardData.classWiseSummary.length > 0 ? (
-                        dashboardData.classWiseSummary.map((cls) => (
-                          <tr key={cls.classSectionId}>
-                            <td>
-                              <strong>{cls.name}</strong>
-                              <div style={{ fontSize: "11px", color: "#64748b" }}>
-                                {cls.degree} &bull; Sem {cls.semester} &bull; Sec {cls.section}
-                              </div>
-                            </td>
-                            <td>{cls.totalStudents}</td>
-                            <td>{cls.todayTotalMarked}</td>
-                            <td>
-                              <span className="present">{cls.todayPresent}</span>{" "}
-                              {cls.todayLate > 0 && (
-                                <span className="late">+{cls.todayLate} L</span>
-                              )}
-                            </td>
-                            <td>
-                              <span className="absent">{cls.todayAbsent}</span>
-                            </td>
-                            <td>
-                              <div className="progress-container">
-                                <div className="progress-track">
-                                  <div
-                                    className="progress-fill"
-                                    style={{
-                                      width: `${Math.min(100, cls.todayAttendanceRate)}%`,
-                                      backgroundColor:
-                                        cls.todayAttendanceRate >= 75 ? "#16a34a" : "#dc2626",
-                                    }}
-                                  />
-                                </div>
-                                <span style={{ fontWeight: 600, minWidth: "42px" }}>
-                                  {cls.todayAttendanceRate}%
-                                </span>
-                              </div>
-                            </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan="6" style={{ textAlign: "center", padding: "20px" }}>
-                            No active classes found.
+                      {dashboardData.classWiseSummary.map((cls) => (
+                        <tr key={cls.classSectionId}>
+                          <td>
+                            <div className="ui-cell-primary">{cls.name}</div>
+                            <div className="ui-cell-sub">
+                              {cls.degree} · Sem {cls.semester} · Sec {cls.section}
+                            </div>
+                          </td>
+                          <td className="num">{cls.totalStudents}</td>
+                          <td className="num">{cls.todayTotalMarked}</td>
+                          <td className="num">
+                            {cls.todayPresent}
+                            {cls.todayLate > 0 && (
+                              <span className="dash-late"> +{cls.todayLate} late</span>
+                            )}
+                          </td>
+                          <td className="num">{cls.todayAbsent}</td>
+                          <td>
+                            <RateBar value={cls.todayAttendanceRate} />
                           </td>
                         </tr>
-                      )}
+                      ))}
                     </tbody>
                   </table>
                 </div>
-              </div>
+              ) : (
+                <EmptyState
+                  icon={Layers}
+                  title="No active classes"
+                  text="Class sections will appear here once they are created."
+                />
+              )}
+            </div>
 
-              {/* Quick Actions & Defaulter Summary */}
-              <div>
-                {/* Defaulter Summary Card */}
-                <div className="dashboard-card">
-                  <div className="section-heading">
-                    <h2>Defaulter Watchlist (&lt;75%)</h2>
-                    <Link to="/reports">View All</Link>
+            <div className="ui-stack">
+              {/* Defaulter watchlist */}
+              <div className="ui-card">
+                <div className="ui-card-header">
+                  <div>
+                    <h2>Defaulter watchlist</h2>
+                    <p>Below 75% attendance</p>
                   </div>
-
-                  <div style={{ marginBottom: "12px", fontSize: "13px", color: "#64748b" }}>
-                    Total At-Risk Students:{" "}
-                    <strong style={{ color: "#dc2626" }}>
-                      {dashboardData.defaulterSummary?.totalDefaulters ?? 0}
-                    </strong>
-                  </div>
-
-                  {dashboardData.defaulterSummary?.defaulters &&
-                  dashboardData.defaulterSummary.defaulters.length > 0 ? (
-                    <div className="dashboard-table-container">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th>Student</th>
-                            <th>Rate</th>
-                            <th>Recovery</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {dashboardData.defaulterSummary.defaulters.map((def) => (
-                            <tr key={def.studentId}>
-                              <td>
-                                <strong>{def.name}</strong>
-                                <div style={{ fontSize: "11px", color: "#64748b" }}>
-                                  {def.rollNo || def.className}
-                                </div>
-                              </td>
-                              <td style={{ color: "#dc2626", fontWeight: 700 }}>
-                                {def.percentage}%
-                              </td>
-                              <td>
-                                <span className="badge-pill warning">
-                                  +{def.requiredLecturesTo75} needed
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : (
-                    <div className="empty-state" style={{ padding: "16px" }}>
-                      <p>✅ Zero defaulters detected across all cohorts.</p>
-                    </div>
-                  )}
+                  <span
+                    className={`ui-badge ${
+                      (dashboardData.defaulterSummary?.totalDefaulters ?? 0) > 0
+                        ? "ui-badge-danger"
+                        : "ui-badge-success"
+                    }`}
+                  >
+                    {dashboardData.defaulterSummary?.totalDefaulters ?? 0} at risk
+                  </span>
                 </div>
 
-                {/* Quick Navigation Card */}
-                <div className="dashboard-card quick-card">
-                  <h2>Administrative Shortcuts</h2>
-                  <Link to="/attendance">
-                    <button>📋 Mark Period Attendance</button>
-                  </Link>
-                  <Link to="/students">
-                    <button>👨‍🎓 Student Enrollment & Directory</button>
-                  </Link>
-                  <Link to="/timetable">
-                    <button>📅 Timetable Manager</button>
-                  </Link>
-                  <Link to="/academic">
-                    <button>🏛️ Academic Master Console</button>
-                  </Link>
+                {dashboardData.defaulterSummary?.defaulters &&
+                dashboardData.defaulterSummary.defaulters.length > 0 ? (
+                  <ul className="dash-watchlist">
+                    {dashboardData.defaulterSummary.defaulters.map((def) => (
+                      <li key={def.studentId}>
+                        <div className="dash-watch-top">
+                          <div className="dash-watch-name">
+                            <div className="ui-cell-primary">{def.name}</div>
+                            <div className="ui-cell-sub">{def.rollNo || def.className}</div>
+                          </div>
+                          <span className={`ui-badge ui-badge-${rateTone(def.percentage)}`}>
+                            {def.percentage}%
+                          </span>
+                        </div>
+                        <div className={`ui-progress ${rateTone(def.percentage)}`}>
+                          <span
+                            style={{
+                              width: `${Math.max(0, Math.min(100, Number(def.percentage) || 0))}%`,
+                            }}
+                          />
+                        </div>
+                        <div className="dash-watch-hint">
+                          Needs {def.requiredLecturesTo75} more lectures to reach 75%
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    icon={ShieldCheck}
+                    title="No defaulters"
+                    text="Every student is at or above 75%."
+                  />
+                )}
+
+                <div className="ui-card-footer dash-footer-link">
                   <Link to="/reports">
-                    <button>📊 Comprehensive Reports</button>
-                  </Link>
-                  <Link to="/users">
-                    <button>👥 Manage Users & Faculty Approvals</button>
-                  </Link>
-                  <Link to="/audit-logs">
-                    <button>🛡️ Security & Audit Logs</button>
+                    View all reports <ChevronRight size={14} />
                   </Link>
                 </div>
               </div>
-            </section>
 
-            {/* Recent Attendance Stream */}
-            <div className="dashboard-card">
-              <div className="section-heading">
-                <h2>Recent Attendance Stream</h2>
-                <Link to="/reports">Explore Reports</Link>
+              <QuickActions
+                title="Quick actions"
+                items={[
+                  { to: "/attendance", label: "Mark attendance", icon: ClipboardCheck },
+                  { to: "/students", label: "Students", icon: GraduationCap },
+                  { to: "/timetable", label: "Timetable", icon: CalendarDays },
+                  { to: "/academic", label: "Academic masters", icon: Landmark },
+                  { to: "/reports", label: "Reports", icon: BarChart3 },
+                  { to: "/users", label: "Users and approvals", icon: UserCog },
+                  { to: "/audit-logs", label: "Audit logs", icon: ShieldCheck },
+                ]}
+              />
+            </div>
+          </section>
+
+          {/* Recent activity */}
+          <div className="ui-card">
+            <div className="ui-card-header">
+              <div>
+                <h2>Recent attendance</h2>
+                <p>Latest period records across all classes</p>
               </div>
+              <Link to="/reports" className="ui-btn ui-btn-ghost ui-btn-sm">
+                Reports <ChevronRight size={14} />
+              </Link>
+            </div>
 
-              <div className="dashboard-table-container">
-                <table>
+            {dashboardData.recentActivity && dashboardData.recentActivity.length > 0 ? (
+              <div className="ui-table-wrap">
+                <table className="ui-table">
                   <thead>
                     <tr>
                       <th>Student</th>
                       <th>Class</th>
                       <th>Subject</th>
                       <th>Status</th>
-                      <th>Date</th>
+                      <th className="num">Date</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {dashboardData.recentActivity && dashboardData.recentActivity.length > 0 ? (
-                      dashboardData.recentActivity.map((rec) => (
-                        <tr key={rec._id}>
-                          <td>
-                            <strong>{rec.studentId?.name || "Unknown"}</strong>
-                            <div style={{ fontSize: "11px", color: "#64748b" }}>
-                              {rec.studentId?.rollNo || "-"}
-                            </div>
-                          </td>
-                          <td>{rec.classSectionId?.name || "Cohort"}</td>
-                          <td>
-                            {rec.subjectId?.name || "General"}
-                            {rec.subjectId?.code && (
-                              <span style={{ fontSize: "11px", color: "#64748b" }}>
-                                {" "}
-                                [{rec.subjectId.code}]
-                              </span>
-                            )}
-                          </td>
-                          <td>
-                            <span
-                              className={
-                                rec.status === "Present"
-                                  ? "present"
-                                  : rec.status === "Absent"
-                                  ? "absent"
-                                  : rec.status === "Late"
-                                  ? "late"
-                                  : "excused"
-                              }
-                            >
-                              {rec.status}
-                            </span>
-                          </td>
-                          <td>{formatDate(rec.date)}</td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan="5" style={{ textAlign: "center", padding: "20px" }}>
-                          No period attendance records recorded yet.
+                    {dashboardData.recentActivity.map((rec) => (
+                      <tr key={rec._id}>
+                        <td>
+                          <div className="ui-cell-primary">{rec.studentId?.name || "Unknown"}</div>
+                          <div className="ui-cell-sub">{rec.studentId?.rollNo || "-"}</div>
                         </td>
+                        <td>{rec.classSectionId?.name || "Cohort"}</td>
+                        <td>
+                          {rec.subjectId?.name || "General"}
+                          {rec.subjectId?.code && (
+                            <span className="ui-cell-sub dash-inline"> {rec.subjectId.code}</span>
+                          )}
+                        </td>
+                        <td>
+                          <span className={`ui-badge ${statusBadge(rec.status)}`}>
+                            {rec.status}
+                          </span>
+                        </td>
+                        <td className="num">{formatDate(rec.date)}</td>
                       </tr>
-                    )}
+                    ))}
                   </tbody>
                 </table>
               </div>
-            </div>
-          </>
-        )}
+            ) : (
+              <EmptyState
+                icon={ClipboardCheck}
+                title="No records yet"
+                text="Period attendance will show up here once it is marked."
+              />
+            )}
+          </div>
+        </>
+      )}
 
-        {/* ========================================================= */}
-        {/* VIEW 2: FACULTY / TEACHER DASHBOARD                       */}
-        {/* ========================================================= */}
-        {isTeacher && !loading && dashboardData && (
-          <>
-            {/* Faculty Key Metrics */}
-            <section className="stats">
-              <div className="stat-card">
-                <div className="stat-icon">🏫</div>
+      {/* ========================================================= */}
+      {/* VIEW 2: TEACHER                                            */}
+      {/* ========================================================= */}
+      {isTeacher && !loading && dashboardData && (
+        <>
+          <section className="ui-stat-grid dash-grid-4">
+            <StatCard
+              label="Assigned classes"
+              value={dashboardData.assignedClasses?.length ?? 0}
+              hint="Teaching allocations"
+              icon={Layers}
+            />
+            <StatCard
+              label="Assigned subjects"
+              value={dashboardData.assignedSubjects?.length ?? 0}
+              hint="Subjects you teach"
+              icon={BookOpen}
+            />
+            <StatCard
+              label="Lectures today"
+              value={dashboardData.todayTimetable?.length ?? 0}
+              hint={`${dashboardData.pendingAttendance?.length ?? 0} pending attendance`}
+              icon={CalendarDays}
+              tone={(dashboardData.pendingAttendance?.length ?? 0) > 0 ? "warning" : ""}
+            />
+            <StatCard
+              label="Marked today"
+              value={dashboardData.todayAttendance?.totalMarked ?? 0}
+              hint={`${dashboardData.todayAttendance?.present ?? 0} present · ${
+                dashboardData.todayAttendance?.absent ?? 0
+              } absent`}
+              icon={CheckCircle2}
+              tone="success"
+            />
+          </section>
+
+          <section className="ui-grid-main-side">
+            {/* Today's schedule */}
+            <div className="ui-card">
+              <div className="ui-card-header">
                 <div>
-                  <p>Assigned Classes</p>
-                  <h2>{dashboardData.assignedClasses?.length ?? 0}</h2>
-                  <div className="today-subtext">Teaching allocations</div>
+                  <h2>Today's schedule</h2>
+                  <p>
+                    {dashboardData.dayOfWeek} · {formatDate(dashboardData.todayDate)}
+                  </p>
                 </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">📖</div>
-                <div>
-                  <p>Assigned Subjects</p>
-                  <h2>{dashboardData.assignedSubjects?.length ?? 0}</h2>
-                  <div className="today-subtext">Curriculum modules</div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">📅</div>
-                <div>
-                  <p>Today's Lectures</p>
-                  <h2>{dashboardData.todayTimetable?.length ?? 0}</h2>
-                  <div className="today-subtext">
-                    {dashboardData.pendingAttendance?.length ?? 0} Pending Attendance
-                  </div>
-                </div>
-              </div>
-
-              <div className="stat-card">
-                <div className="stat-icon">✅</div>
-                <div>
-                  <p>Today's Marked</p>
-                  <h2>{dashboardData.todayAttendance?.totalMarked ?? 0}</h2>
-                  <div className="today-subtext">
-                    {dashboardData.todayAttendance?.present ?? 0} Present &bull;{" "}
-                    {dashboardData.todayAttendance?.absent ?? 0} Absent
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Today's Lecture Schedule & Pending Attendance */}
-            <div className="dashboard-card">
-              <div className="section-heading">
-                <h2>
-                  Today's Schedule &bull; {dashboardData.dayOfWeek} (
-                  {formatDate(dashboardData.todayDate)})
-                </h2>
-                <Link to="/timetable">Full Weekly Timetable &rarr;</Link>
+                <Link to="/timetable" className="ui-btn ui-btn-ghost ui-btn-sm">
+                  Full timetable <ChevronRight size={14} />
+                </Link>
               </div>
 
               {dashboardData.todayTimetable && dashboardData.todayTimetable.length > 0 ? (
-                <div className="timetable-timeline">
+                <ul className="dash-schedule">
                   {dashboardData.todayTimetable.map((slot) => (
-                    <div className="timetable-card" key={slot._id}>
-                      <div className="slot-header">
-                        <span className="slot-period">Period {slot.periodNumber}</span>
-                        <span className="slot-room">{slot.roomNo || "Main Hall"}</span>
+                    <li key={slot._id} className="dash-slot">
+                      <div className="dash-slot-period">
+                        <span>Period</span>
+                        <strong>{slot.periodNumber}</strong>
                       </div>
-                      <div className="slot-subject">
-                        {slot.subject?.name} [{slot.subject?.code}]
+                      <div className="dash-slot-info">
+                        <div className="ui-cell-primary">
+                          {slot.subject?.name}
+                          {slot.subject?.code && (
+                            <span className="ui-cell-sub dash-inline"> {slot.subject.code}</span>
+                          )}
+                        </div>
+                        <div className="dash-slot-meta">
+                          <span>
+                            {slot.classSection?.name} · Sec {slot.classSection?.section}
+                          </span>
+                          <span className="dash-slot-room">
+                            <MapPin size={12} />
+                            {slot.roomNo || "Main Hall"}
+                          </span>
+                        </div>
                       </div>
-                      <div className="slot-class">
-                        {slot.classSection?.name} (Sec {slot.classSection?.section})
-                      </div>
-                      <div className="slot-action">
+                      <div className="dash-slot-action">
                         {slot.isAttendanceMarked ? (
-                          <button className="slot-btn completed">✅ Attendance Recorded</button>
+                          <span className="ui-badge ui-badge-success">
+                            <Check size={12} />
+                            Recorded
+                          </span>
                         ) : (
                           <Link
                             to="/attendance"
@@ -674,446 +654,430 @@ function Dashboard() {
                               periodNumber: slot.periodNumber,
                               date: dashboardData.todayDate,
                             }}
+                            className="ui-btn ui-btn-primary ui-btn-sm"
                           >
-                            <button className="slot-btn pending">
-                              📋 Take Attendance Now
-                            </button>
+                            <ClipboardCheck size={14} />
+                            Take attendance
                           </Link>
                         )}
                       </div>
-                    </div>
+                    </li>
                   ))}
-                </div>
+                </ul>
               ) : (
-                <div className="empty-state">
-                  <div className="empty-state-icon">☕</div>
-                  <p>No scheduled lectures for you on {dashboardData.dayOfWeek}.</p>
-                </div>
+                <EmptyState
+                  icon={CalendarX}
+                  title="No lectures today"
+                  text={`You have no scheduled lectures on ${dashboardData.dayOfWeek}.`}
+                />
               )}
             </div>
 
-            {/* Assigned Classes Overview & Quick Actions */}
-            <section className="dashboard-grid">
-              <div className="dashboard-card">
-                <div className="section-heading">
-                  <h2>My Assigned Classes</h2>
-                  <span>{dashboardData.assignedClasses?.length ?? 0} Cohorts</span>
-                </div>
+            <QuickActions
+              title="Quick actions"
+              items={[
+                { to: "/attendance", label: "Mark attendance", icon: ClipboardCheck },
+                { to: "/students", label: "My students", icon: GraduationCap },
+                { to: "/timetable", label: "Weekly timetable", icon: CalendarDays },
+                { to: "/reports", label: "Attendance reports", icon: BarChart3 },
+              ]}
+            />
+          </section>
 
-                <div className="dashboard-table-container">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Class Section</th>
-                        <th>Department</th>
-                        <th>Students</th>
-                        <th>Lectures Conducted</th>
-                        <th>Avg Attendance</th>
-                        <th>Action</th>
+          {/* Assigned classes */}
+          <div className="ui-card">
+            <div className="ui-card-header">
+              <div>
+                <h2>My classes</h2>
+                <p>Average attendance across conducted lectures</p>
+              </div>
+              <span className="ui-badge">{dashboardData.assignedClasses?.length ?? 0} classes</span>
+            </div>
+
+            {dashboardData.classWiseStats && dashboardData.classWiseStats.length > 0 ? (
+              <div className="ui-table-wrap">
+                <table className="ui-table">
+                  <thead>
+                    <tr>
+                      <th>Class</th>
+                      <th>Department</th>
+                      <th className="num">Students</th>
+                      <th className="num">Lectures</th>
+                      <th className="dash-col-rate">Avg. attendance</th>
+                      <th className="num">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dashboardData.classWiseStats.map((cls) => (
+                      <tr key={cls.classSectionId}>
+                        <td>
+                          <div className="ui-cell-primary">{cls.name}</div>
+                          <div className="ui-cell-sub">
+                            Sem {cls.semester} · Sec {cls.section}
+                          </div>
+                        </td>
+                        <td>{cls.department?.code || "-"}</td>
+                        <td className="num">{cls.enrolledStudents}</td>
+                        <td className="num">{cls.totalLecturesConducted}</td>
+                        <td>
+                          <RateBar value={cls.averageAttendanceRate} />
+                        </td>
+                        <td className="num">
+                          <Link to="/attendance" className="ui-btn ui-btn-secondary ui-btn-sm">
+                            Mark
+                          </Link>
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {dashboardData.classWiseStats && dashboardData.classWiseStats.length > 0 ? (
-                        dashboardData.classWiseStats.map((cls) => (
-                          <tr key={cls.classSectionId}>
-                            <td>
-                              <strong>{cls.name}</strong>
-                              <div style={{ fontSize: "11px", color: "#64748b" }}>
-                                Sem {cls.semester} &bull; Sec {cls.section}
-                              </div>
-                            </td>
-                            <td>{cls.department?.code || "-"}</td>
-                            <td>{cls.enrolledStudents}</td>
-                            <td>{cls.totalLecturesConducted}</td>
-                            <td>
-                              <span
-                                style={{
-                                  fontWeight: 700,
-                                  color:
-                                    cls.averageAttendanceRate >= 75 ? "#16a34a" : "#dc2626",
-                                }}
-                              >
-                                {cls.averageAttendanceRate}%
-                              </span>
-                            </td>
-                            <td>
-                              <Link to="/attendance">
-                                <button className="badge-pill info" style={{ cursor: "pointer" }}>
-                                  Mark
-                                </button>
-                              </Link>
-                            </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan="6" style={{ textAlign: "center", padding: "20px" }}>
-                            No classes assigned to your faculty profile yet.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <EmptyState
+                icon={Layers}
+                title="No classes assigned"
+                text="Classes assigned to your profile will appear here."
+              />
+            )}
+          </div>
+        </>
+      )}
+
+      {/* ========================================================= */}
+      {/* VIEW 3: STUDENT                                            */}
+      {/* ========================================================= */}
+      {isStudent && !loading && dashboardData && (
+        <>
+          {/* Shortage notice */}
+          {dashboardData.overall?.isDefaulter && dashboardData.overall?.totalLectures > 0 && (
+            <div className="ui-alert ui-alert-warning dash-alert">
+              <AlertTriangle size={18} />
+              <div className="ui-alert-body">
+                <strong>Attendance shortage.</strong> Your attendance is{" "}
+                <strong>{dashboardData.overall?.percentage}%</strong>, below the required 75%.
+                Attend the next{" "}
+                <strong>{dashboardData.overall?.requiredLecturesTo75} lectures</strong> without
+                absence to regain exam eligibility.
+              </div>
+            </div>
+          )}
+
+          {/* Hero: overall attendance + profile */}
+          <section className="ui-card dash-hero">
+            <div className="dash-hero-metric">
+              <div className="dash-hero-label">
+                Overall attendance
+                <span
+                  className={`ui-badge ${
+                    dashboardData.overall?.isEligible ? "ui-badge-success" : "ui-badge-danger"
+                  }`}
+                >
+                  {dashboardData.overall?.isEligible ? (
+                    <>
+                      <CheckCircle2 size={12} /> Eligible for exams
+                    </>
+                  ) : (
+                    <>
+                      <AlertTriangle size={12} /> Not eligible
+                    </>
+                  )}
+                </span>
+              </div>
+              <div
+                className={`dash-hero-value dash-num ${
+                  dashboardData.overall?.isEligible ? "success" : "danger"
+                }`}
+              >
+                {dashboardData.overall?.percentage ?? 0}%
+              </div>
+              <div className="dash-hero-bar">
+                <div
+                  className={`ui-progress ${
+                    dashboardData.overall?.isEligible ? "success" : "danger"
+                  }`}
+                >
+                  <span
+                    style={{
+                      width: `${Math.max(
+                        0,
+                        Math.min(100, Number(dashboardData.overall?.percentage) || 0)
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <span className="dash-hero-marker" aria-hidden="true" />
+              </div>
+              <div className="dash-hero-hint">
+                <span className="dash-num">
+                  {dashboardData.overall?.attended ?? 0} of{" "}
+                  {dashboardData.overall?.totalLectures ?? 0}
+                </span>{" "}
+                lectures attended · 75% required
+                {!dashboardData.overall?.isEligible &&
+                  dashboardData.overall?.totalLectures > 0 && (
+                    <>
+                      {" "}
+                      · attend{" "}
+                      <strong>{dashboardData.overall?.requiredLecturesTo75}</strong> more to
+                      recover
+                    </>
+                  )}
+              </div>
+            </div>
+
+            <div className="dash-hero-profile">
+              <div className="dash-hero-who">
+                <span className="ui-avatar">{avatarLetter}</span>
+                <div>
+                  <div className="ui-cell-primary">{dashboardData.student?.name || "Student"}</div>
+                  <div className="ui-cell-sub">{user?.email}</div>
                 </div>
               </div>
-
-              {/* Faculty Quick Shortcuts */}
-              <div className="dashboard-card quick-card">
-                <h2>Faculty Actions</h2>
-                <Link to="/attendance">
-                  <button>📋 Mark Period Attendance</button>
-                </Link>
-                <Link to="/students">
-                  <button>👨‍🎓 View Assigned Students</button>
-                </Link>
-                <Link to="/timetable">
-                  <button>📅 View Weekly Timetable</button>
-                </Link>
-                <Link to="/reports">
-                  <button>📊 View Attendance Reports</button>
-                </Link>
-              </div>
-            </section>
-          </>
-        )}
-
-        {/* ========================================================= */}
-        {/* VIEW 3: STUDENT ACADEMIC PORTAL                           */}
-        {/* ========================================================= */}
-        {isStudent && !loading && dashboardData && (
-          <>
-            {/* Student Profile Hero Banner */}
-            <section className="student-hero-banner">
-              <div className="student-hero-info">
-                <h2>{dashboardData.student?.name || "Student"}</h2>
-                <div className="student-hero-badges">
-                  <span className="hero-pill">
-                    Roll No: {dashboardData.student?.rollNo || "N/A"}
-                  </span>
-                  <span className="hero-pill">
+              <dl className="dash-meta">
+                <div>
+                  <dt>Roll no.</dt>
+                  <dd>{dashboardData.student?.rollNo || "N/A"}</dd>
+                </div>
+                <div>
+                  <dt>Class</dt>
+                  <dd>
                     {dashboardData.student?.classSection?.name ||
                       dashboardData.student?.className ||
                       "General Cohort"}
-                  </span>
-                  <span className="hero-pill">
-                    Semester {dashboardData.student?.semester || 1}
-                  </span>
-                  <span className="hero-pill">
-                    Session: {dashboardData.academicSession?.name || "Current"}
-                  </span>
+                  </dd>
                 </div>
-              </div>
-
-              <div className="student-eligibility-badge">
-                <span style={{ fontSize: "12px", color: "#cbd5e1" }}>
-                  Examination Eligibility
-                </span>
-                <div
-                  className={`eligibility-status ${
-                    dashboardData.overall?.isEligible ? "eligible" : "warning"
-                  }`}
-                >
-                  {dashboardData.overall?.isEligible
-                    ? "✅ Eligible for Exams (>=75%)"
-                    : "⚠️ Attendance Shortage Warning"}
-                </div>
-              </div>
-            </section>
-
-            {/* Attendance Shortage Alert if Defaulter */}
-            {dashboardData.overall?.isDefaulter && dashboardData.overall?.totalLectures > 0 && (
-              <div className="attendance-warning-banner">
-                <span className="warning-icon">⚠️</span>
                 <div>
-                  <strong>Mandatory Attendance Shortage Notice:</strong>
-                  <p>
-                    Your current attendance rate is{" "}
-                    <strong>{dashboardData.overall?.percentage}%</strong>. Academic guidelines
-                    mandate a minimum of 75% attendance. You must attend the next{" "}
-                    <strong>{dashboardData.overall?.requiredLecturesTo75} consecutive lectures</strong>{" "}
-                    without absence to restore exam eligibility.
-                  </p>
+                  <dt>Semester</dt>
+                  <dd>{dashboardData.student?.semester || 1}</dd>
                 </div>
-              </div>
-            )}
-
-            {/* Performance Metric Cards (4 Cards) */}
-            <section className="stats">
-              <div className="stat-card">
-                <div className="stat-icon">📈</div>
                 <div>
-                  <p>Overall Attendance</p>
-                  <h2
-                    style={{
-                      color: dashboardData.overall?.isEligible ? "#16a34a" : "#dc2626",
-                    }}
-                  >
-                    {dashboardData.overall?.percentage ?? 0}%
-                  </h2>
-                  <div className="today-subtext">
-                    {dashboardData.overall?.attended ?? 0} /{" "}
-                    {dashboardData.overall?.totalLectures ?? 0} Lectures Attended
-                  </div>
+                  <dt>Session</dt>
+                  <dd>{dashboardData.academicSession?.name || "Current"}</dd>
                 </div>
-              </div>
+              </dl>
+            </div>
+          </section>
 
-              <div className="stat-card">
-                <div className="stat-icon">✅</div>
-                <div>
-                  <p>Present</p>
-                  <h2>{dashboardData.overall?.present ?? 0}</h2>
-                  <div className="today-subtext">On-time attendances</div>
-                </div>
-              </div>
+          <section className="ui-stat-grid dash-grid-4">
+            <StatCard
+              label="Lectures held"
+              value={dashboardData.overall?.totalLectures ?? 0}
+              hint={`${dashboardData.overall?.attended ?? 0} attended`}
+              icon={CalendarDays}
+            />
+            <StatCard
+              label="Present"
+              value={dashboardData.overall?.present ?? 0}
+              hint="On time"
+              icon={CheckCircle2}
+              tone="success"
+            />
+            <StatCard
+              label="Late"
+              value={dashboardData.overall?.late ?? 0}
+              hint="Counted as attended"
+              icon={Clock}
+              tone="warning"
+            />
+            <StatCard
+              label="Absent / excused"
+              value={(dashboardData.overall?.absent ?? 0) + (dashboardData.overall?.excused ?? 0)}
+              hint={`${dashboardData.overall?.absent ?? 0} absent · ${
+                dashboardData.overall?.excused ?? 0
+              } excused`}
+              icon={XCircle}
+              tone="danger"
+            />
+          </section>
 
-              <div className="stat-card">
-                <div className="stat-icon">⚠️</div>
-                <div>
-                  <p>Late</p>
-                  <h2>{dashboardData.overall?.late ?? 0}</h2>
-                  <div className="today-subtext">Counted toward eligibility</div>
-                </div>
+          {/* Subject-wise breakdown */}
+          <div className="ui-card">
+            <div className="ui-card-header">
+              <div>
+                <h2>Subject-wise attendance</h2>
+                <p>Eligibility is assessed per subject at 75%</p>
               </div>
+              <span className="ui-badge">{dashboardData.subjectWise?.length ?? 0} subjects</span>
+            </div>
 
-              <div className="stat-card">
-                <div className="stat-icon">❌</div>
-                <div>
-                  <p>Absent / Excused</p>
-                  <h2>
-                    {(dashboardData.overall?.absent ?? 0) + (dashboardData.overall?.excused ?? 0)}
-                  </h2>
-                  <div className="today-subtext">
-                    {dashboardData.overall?.absent ?? 0} Absent &bull;{" "}
-                    {dashboardData.overall?.excused ?? 0} Excused
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Subject-Wise Attendance Breakdown */}
-            <div className="dashboard-card">
-              <div className="section-heading">
-                <h2>Subject-Wise Attendance Breakdown</h2>
-                <span>{dashboardData.subjectWise?.length ?? 0} Subjects</span>
-              </div>
-
-              <div className="dashboard-table-container">
-                <table>
+            {dashboardData.subjectWise && dashboardData.subjectWise.length > 0 ? (
+              <div className="ui-table-wrap">
+                <table className="ui-table">
                   <thead>
                     <tr>
                       <th>Subject</th>
                       <th>Type</th>
-                      <th>Total Lectures</th>
-                      <th>Attended</th>
-                      <th>Absent</th>
-                      <th>Attendance Rate</th>
-                      <th>Exam Eligibility</th>
+                      <th className="num">Lectures</th>
+                      <th className="num">Attended</th>
+                      <th className="num">Absent</th>
+                      <th className="dash-col-rate">Rate</th>
+                      <th>Status</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {dashboardData.subjectWise && dashboardData.subjectWise.length > 0 ? (
-                      dashboardData.subjectWise.map((sub, idx) => (
-                        <tr key={sub.subject?.id || idx}>
-                          <td>
-                            <strong>{sub.subject?.name || "General Module"}</strong>
-                            <div style={{ fontSize: "11px", color: "#64748b" }}>
-                              {sub.subject?.code}
-                            </div>
-                          </td>
-                          <td>
-                            <span className="badge-pill info">
-                              {sub.subject?.type || "Theory"}
+                    {dashboardData.subjectWise.map((sub, idx) => (
+                      <tr key={sub.subject?.id || idx}>
+                        <td>
+                          <div className="ui-cell-primary">
+                            {sub.subject?.name || "General Module"}
+                          </div>
+                          <div className="ui-cell-sub">{sub.subject?.code}</div>
+                        </td>
+                        <td>
+                          <span className="ui-badge">{sub.subject?.type || "Theory"}</span>
+                        </td>
+                        <td className="num">{sub.totalLectures}</td>
+                        <td className="num">
+                          {sub.attended}
+                          {sub.late > 0 && <span className="dash-late"> ({sub.late} late)</span>}
+                        </td>
+                        <td className="num">{sub.absent}</td>
+                        <td>
+                          <RateBar value={sub.percentage} />
+                        </td>
+                        <td>
+                          {sub.isEligible ? (
+                            <span className="ui-badge ui-badge-success">Eligible</span>
+                          ) : (
+                            <span className="ui-badge ui-badge-danger">
+                              Short · +{sub.requiredLecturesTo75}
                             </span>
-                          </td>
-                          <td>{sub.totalLectures}</td>
-                          <td>
-                            {sub.attended}{" "}
-                            <span style={{ fontSize: "11px", color: "#64748b" }}>
-                              ({sub.present}P {sub.late > 0 && `+ ${sub.late}L`})
-                            </span>
-                          </td>
-                          <td>
-                            <span className="absent">{sub.absent}</span>
-                          </td>
-                          <td>
-                            <div className="progress-container">
-                              <div className="progress-track">
-                                <div
-                                  className="progress-fill"
-                                  style={{
-                                    width: `${Math.min(100, sub.percentage)}%`,
-                                    backgroundColor:
-                                      sub.percentage >= 75 ? "#16a34a" : "#dc2626",
-                                  }}
-                                />
-                              </div>
-                              <span style={{ fontWeight: 600, minWidth: "40px" }}>
-                                {sub.percentage}%
-                              </span>
-                            </div>
-                          </td>
-                          <td>
-                            {sub.isEligible ? (
-                              <span className="badge-pill success">Eligible</span>
-                            ) : (
-                              <span className="badge-pill danger">
-                                Shortage (+{sub.requiredLecturesTo75} needed)
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan="7" style={{ textAlign: "center", padding: "20px" }}>
-                          No period attendance records recorded for your enrolled subjects yet.
+                          )}
                         </td>
                       </tr>
-                    )}
+                    ))}
                   </tbody>
                 </table>
               </div>
-            </div>
+            ) : (
+              <EmptyState
+                icon={BookOpen}
+                title="No attendance yet"
+                text="No period attendance has been recorded for your subjects."
+              />
+            )}
+          </div>
 
-            {/* Today's Timetable for Student */}
-            <div className="dashboard-card">
-              <div className="section-heading">
-                <h2>
-                  Today's Lecture Schedule &bull; {dashboardData.dayOfWeek} (
-                  {formatDate(dashboardData.todayDate)})
-                </h2>
-                <Link to="/timetable">View Weekly Timetable &rarr;</Link>
+          <section className="ui-grid-main-side">
+            {/* Recent history */}
+            <div className="ui-card">
+              <div className="ui-card-header">
+                <div>
+                  <h2>Recent attendance</h2>
+                  <p>Your latest period records</p>
+                </div>
               </div>
 
-              {dashboardData.todayTimetable && dashboardData.todayTimetable.length > 0 ? (
-                <div className="timetable-timeline">
-                  {dashboardData.todayTimetable.map((slot) => (
-                    <div className="timetable-card" key={slot._id}>
-                      <div className="slot-header">
-                        <span className="slot-period">Period {slot.periodNumber}</span>
-                        <span className="slot-room">{slot.roomNo || "Room-204"}</span>
-                      </div>
-                      <div className="slot-subject">{slot.subject?.name}</div>
-                      <div className="slot-class">
-                        Faculty: {slot.teacherId?.name || "Assigned Teacher"}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-state-icon">☕</div>
-                  <p>No scheduled lectures for your cohort on {dashboardData.dayOfWeek}.</p>
-                </div>
-              )}
-            </div>
-
-            {/* Recent Period Attendance Records & Legacy Records Card */}
-            <section className="dashboard-grid">
-              {/* Recent Period Attendance */}
-              <div className="dashboard-card">
-                <div className="section-heading">
-                  <h2>Recent Attendance History</h2>
-                  <span>Period-wise</span>
-                </div>
-
-                <div className="dashboard-table-container">
-                  <table>
+              {dashboardData.recentAttendance && dashboardData.recentAttendance.length > 0 ? (
+                <div className="ui-table-wrap">
+                  <table className="ui-table">
                     <thead>
                       <tr>
                         <th>Date</th>
-                        <th>Period</th>
+                        <th className="num">Period</th>
                         <th>Subject</th>
                         <th>Status</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {dashboardData.recentAttendance &&
-                      dashboardData.recentAttendance.length > 0 ? (
-                        dashboardData.recentAttendance.map((rec) => (
-                          <tr key={rec._id}>
-                            <td>{formatDate(rec.date)}</td>
-                            <td>Period {rec.periodNumber}</td>
-                            <td>{rec.subjectId?.name || "Subject"}</td>
-                            <td>
-                              <span
-                                className={
-                                  rec.status === "Present"
-                                    ? "present"
-                                    : rec.status === "Absent"
-                                    ? "absent"
-                                    : rec.status === "Late"
-                                    ? "late"
-                                    : "excused"
-                                }
-                              >
-                                {rec.status}
-                              </span>
-                            </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan="4" style={{ textAlign: "center", padding: "16px" }}>
-                            No recent period records found.
+                      {dashboardData.recentAttendance.map((rec) => (
+                        <tr key={rec._id}>
+                          <td className="dash-num">{formatDate(rec.date)}</td>
+                          <td className="num">{rec.periodNumber}</td>
+                          <td>{rec.subjectId?.name || "Subject"}</td>
+                          <td>
+                            <span className={`ui-badge ${statusBadge(rec.status)}`}>
+                              {rec.status}
+                            </span>
                           </td>
                         </tr>
-                      )}
+                      ))}
                     </tbody>
                   </table>
                 </div>
-              </div>
+              ) : (
+                <EmptyState icon={ClipboardCheck} text="No recent period records." />
+              )}
+            </div>
 
-              {/* Legacy Historical Attendance Card (Kept strictly separate) */}
-              <div className="dashboard-card">
-                <div className="section-heading">
-                  <h2>Historical Daily Attendance</h2>
-                  <span className="badge-pill info">Legacy Archive</span>
+            <div className="ui-stack">
+              {/* Today's schedule */}
+              <div className="ui-card">
+                <div className="ui-card-header">
+                  <div>
+                    <h2>Today's lectures</h2>
+                    <p>
+                      {dashboardData.dayOfWeek} · {formatDate(dashboardData.todayDate)}
+                    </p>
+                  </div>
+                  <Link to="/timetable" className="ui-btn ui-btn-ghost ui-btn-sm">
+                    Week <ChevronRight size={14} />
+                  </Link>
                 </div>
 
-                <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 16px 0" }}>
-                  Archived daily attendance records from the previous system. Preserved
-                  separately and not mixed with period-wise calculations.
-                </p>
-
-                <div className="stats" style={{ gridTemplateColumns: "repeat(2, 1fr)", gap: "10px" }}>
-                  <div className="stat-card" style={{ padding: "12px" }}>
-                    <div>
-                      <p>Total Days</p>
-                      <h3>{dashboardData.legacy?.totalDays ?? 0}</h3>
-                    </div>
-                  </div>
-
-                  <div className="stat-card" style={{ padding: "12px" }}>
-                    <div>
-                      <p>Days Present</p>
-                      <h3 style={{ color: "#16a34a" }}>
-                        {dashboardData.legacy?.presentDays ?? 0}
-                      </h3>
-                    </div>
-                  </div>
-
-                  <div className="stat-card" style={{ padding: "12px" }}>
-                    <div>
-                      <p>Days Absent</p>
-                      <h3 style={{ color: "#dc2626" }}>
-                        {dashboardData.legacy?.absentDays ?? 0}
-                      </h3>
-                    </div>
-                  </div>
-
-                  <div className="stat-card" style={{ padding: "12px" }}>
-                    <div>
-                      <p>Archive Rate</p>
-                      <h3>{dashboardData.legacy?.percentage ?? 0}%</h3>
-                    </div>
-                  </div>
-                </div>
+                {dashboardData.todayTimetable && dashboardData.todayTimetable.length > 0 ? (
+                  <ul className="dash-schedule">
+                    {dashboardData.todayTimetable.map((slot) => (
+                      <li key={slot._id} className="dash-slot">
+                        <div className="dash-slot-period">
+                          <span>Period</span>
+                          <strong>{slot.periodNumber}</strong>
+                        </div>
+                        <div className="dash-slot-info">
+                          <div className="ui-cell-primary">{slot.subject?.name}</div>
+                          <div className="dash-slot-meta">
+                            <span>{slot.teacherId?.name || "Assigned Teacher"}</span>
+                            <span className="dash-slot-room">
+                              <MapPin size={12} />
+                              {slot.roomNo || "Room-204"}
+                            </span>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <EmptyState
+                    icon={CalendarX}
+                    text={`No lectures scheduled for your class on ${dashboardData.dayOfWeek}.`}
+                  />
+                )}
               </div>
-            </section>
-          </>
-        )}
-      </main>
+
+              {/* Legacy archive */}
+              <div className="ui-card">
+                <div className="ui-card-header">
+                  <div>
+                    <h2>Daily attendance archive</h2>
+                    <p>Records from the previous system</p>
+                  </div>
+                  <span className="ui-stat-icon neutral">
+                    <Archive size={16} />
+                  </span>
+                </div>
+                <dl className="dash-mini-grid">
+                  <div>
+                    <dt>Total days</dt>
+                    <dd>{dashboardData.legacy?.totalDays ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt>Present</dt>
+                    <dd className="success">{dashboardData.legacy?.presentDays ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt>Absent</dt>
+                    <dd className="danger">{dashboardData.legacy?.absentDays ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt>Rate</dt>
+                    <dd>{dashboardData.legacy?.percentage ?? 0}%</dd>
+                  </div>
+                </dl>
+              </div>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

@@ -1,5 +1,23 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  ShieldCheck,
+  ShieldAlert,
+  ShieldQuestion,
+  RefreshCw,
+  Search,
+  Eye,
+  Copy,
+  Check,
+  X,
+  Lock,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+  AlertCircle,
+  FileSearch,
+} from "lucide-react";
 import { API_BASE_URL, getAuthHeaders, buildQueryString } from "../../utils/api";
 import "./AuditLogs.css";
 
@@ -29,16 +47,25 @@ const truncateHash = (hash, len = 12) => {
   return `${hash.slice(0, len)}...${hash.slice(-len)}`;
 };
 
-// Action badge color styling helper
+// Action badge variant: neutral by default, failures danger, exports info
 const getActionClass = (action = "") => {
   const act = action.toUpperCase();
-  if (act.startsWith("EXPORT_")) return "action-export";
-  if (act.includes("CREATE") || act.includes("REGISTER")) return "action-create";
-  if (act.includes("UPDATE") || act.includes("EDIT")) return "action-update";
-  if (act.includes("DELETE") || act.includes("ARCHIVE")) return "action-delete";
-  if (act.includes("LOGIN") || act.includes("AUTH")) return "action-auth";
-  if (act.includes("RECORD") || act.includes("MARK")) return "action-record";
-  return "action-default";
+  if (
+    act.includes("FAIL") ||
+    act.includes("DENIED") ||
+    act.includes("ERROR") ||
+    act.includes("REJECT")
+  ) {
+    return "ui-badge-danger";
+  }
+  if (act.startsWith("EXPORT_")) return "ui-badge-info";
+  return "";
+};
+
+const ROLE_BADGE = {
+  admin: "ui-badge-primary",
+  teacher: "ui-badge-success",
+  student: "ui-badge-info",
 };
 
 export default function AuditLogs() {
@@ -258,16 +285,18 @@ export default function AuditLogs() {
 
   if (!isAdmin) {
     return (
-      <div className="audit-logs-page">
-        <div className="audit-access-denied">
-          <span className="denied-icon">🔒</span>
-          <h2>Access Restricted</h2>
-          <p>
-            The Institutional Audit Console and cryptographic security ledger are restricted strictly to system administrators.
-          </p>
-          <Link to="/dashboard" className="audit-back-btn">
-            ← Return to Dashboard
-          </Link>
+      <div className="audit-page">
+        <div className="ui-card">
+          <div className="ui-empty">
+            <span className="ui-empty-icon">
+              <Lock size={20} />
+            </span>
+            <h3>Access restricted</h3>
+            <p>Audit logs are available to administrators only.</p>
+            <Link to="/dashboard" className="ui-btn ui-btn-secondary ui-btn-sm audit-denied-link">
+              Go to dashboard
+            </Link>
+          </div>
         </div>
       </div>
     );
@@ -278,128 +307,193 @@ export default function AuditLogs() {
   const isChainValid = chainStatus?.verified === true && !verifyingChain && !chainError;
   const isChainBroken = chainStatus && chainStatus.verified === false && !verifyingChain && !chainError;
 
-  return (
-    <div className="audit-logs-page">
-      {/* Top Header */}
-      <div className="audit-header">
-        <div>
-          <Link to="/dashboard" className="audit-back-btn">
-            ← Back to Dashboard
-          </Link>
-          <h1>Institutional Audit Logs & Security Console</h1>
-          <p>
-            Tamper-evident append-only cryptographic security ledger with SHA-256 HMAC hash chaining
-          </p>
-        </div>
+  const hasMetadata =
+    selectedLog &&
+    selectedLog.metadata &&
+    typeof selectedLog.metadata === "object" &&
+    Object.keys(selectedLog.metadata).length > 0;
 
-        <div className="audit-header-actions">
+  return (
+    <div className="audit-page">
+      <header className="ui-page-header">
+        <div>
+          <h1>Audit Logs</h1>
+          <p>Read-only, tamper-evident record of system activity</p>
+        </div>
+        <div className="ui-page-actions">
           <button
             type="button"
-            className="audit-refresh-btn"
+            className="ui-btn ui-btn-secondary"
             onClick={triggerRefresh}
             disabled={loadingLogs || verifyingChain}
-            title="Refresh logs and verify audit chain"
+            title="Reload records and re-verify the chain"
           >
-            🔄 Refresh Ledger
+            <RefreshCw size={15} />
+            Refresh
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Real-Time Chain Verification Banner */}
-      <div className="audit-verification-section">
+      {/* Chain verification status */}
+      <div
+        className={`ui-card audit-chain ${
+          isChainValid ? "is-valid" : isChainBroken || chainError ? "is-invalid" : ""
+        }`}
+      >
         {verifyingChain ? (
-          <div className="verification-banner verifying">
-            <span className="verification-icon">⏳</span>
-            <div className="verification-text">
-              <strong>Verifying Cryptographic Chain Integrity...</strong>
-              <p>Traversing audit records and validating sequential SHA-256 HMAC hash linkages</p>
+          <>
+            <span className="audit-chain-icon neutral">
+              <span className="ui-spinner" />
+            </span>
+            <div className="audit-chain-text">
+              <strong>Verifying chain integrity...</strong>
+              <span>Checking sequence continuity and hash links across all records.</span>
             </div>
-          </div>
+          </>
         ) : chainError ? (
-          <div className="verification-banner error">
-            <span className="verification-icon">❌</span>
-            <div className="verification-text">
-              <strong>Chain Integrity Verification Inconclusive</strong>
-              <p>Unable to verify cryptographic chain: {chainError}</p>
+          <>
+            <span className="audit-chain-icon danger">
+              <ShieldAlert size={18} />
+            </span>
+            <div className="audit-chain-text">
+              <strong>Verification could not complete</strong>
+              <span>{chainError}</span>
             </div>
-            <button type="button" className="retry-verify-btn" onClick={triggerRefresh}>
-              Retry Verification
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary ui-btn-sm"
+              onClick={triggerRefresh}
+            >
+              <RefreshCw size={14} />
+              Retry
             </button>
-          </div>
+          </>
         ) : isChainValid ? (
-          <div className="verification-banner valid">
-            <span className="verification-icon">🛡️</span>
-            <div className="verification-text">
-              <strong>Cryptographic Hash Chain Verified & Intact</strong>
-              <p>
-                Unbroken SHA-256 HMAC chain verified across {chainStatus.totalRecords ?? "all"} records up to sequence #{chainStatus.headSequence ?? "current"}. Head hash synchronized with AuditMetadata.
-              </p>
+          <>
+            <span className="audit-chain-icon success">
+              <ShieldCheck size={18} />
+            </span>
+            <div className="audit-chain-text">
+              <strong>Chain verified</strong>
+              <span>All hash links are intact.</span>
             </div>
-            <span className="verification-pill success">Verified Active</span>
-          </div>
-        ) : isChainBroken ? (
-          <div className="verification-banner invalid">
-            <span className="verification-icon">⚠️</span>
-            <div className="verification-text">
-              <strong>Audit Chain Integrity Anomaly Detected</strong>
-              <p>
-                {chainStatus.error || "A sequence continuity or hash linkage anomaly was identified."}
-                {chainStatus.brokenAtSequence && ` (Broken at Sequence #${chainStatus.brokenAtSequence})`}
-              </p>
-            </div>
-            <span className="verification-pill warning">Anomaly Reported</span>
-          </div>
-        ) : (
-          <div className="verification-banner unknown">
-            <span className="verification-icon">ℹ️</span>
-            <div className="verification-text">
-              <strong>Chain Verification Ready</strong>
-              <p>Execute cryptographic verification to confirm hash continuity.</p>
-            </div>
-            <button type="button" className="retry-verify-btn" onClick={triggerRefresh}>
-              Verify Now
+            <dl className="audit-chain-meta">
+              <div>
+                <dt>Records verified</dt>
+                <dd>{chainStatus.totalRecords ?? "All"}</dd>
+              </div>
+              <div>
+                <dt>Latest sequence</dt>
+                <dd className="ui-mono">#{chainStatus.latestSequence ?? chainStatus.headSequence ?? "-"}</dd>
+              </div>
+            </dl>
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary ui-btn-sm"
+              onClick={triggerRefresh}
+            >
+              <RefreshCw size={14} />
+              Re-verify
             </button>
-          </div>
+          </>
+        ) : isChainBroken ? (
+          <>
+            <span className="audit-chain-icon danger">
+              <ShieldAlert size={18} />
+            </span>
+            <div className="audit-chain-text">
+              <strong>Integrity issue detected</strong>
+              <span>
+                {chainStatus.error || "A sequence gap or hash mismatch was found."}
+                {chainStatus.brokenAtSequence &&
+                  ` Broken at sequence #${chainStatus.brokenAtSequence}.`}
+              </span>
+            </div>
+            <span className="ui-badge ui-badge-danger">Compromised</span>
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary ui-btn-sm"
+              onClick={triggerRefresh}
+            >
+              <RefreshCw size={14} />
+              Re-verify
+            </button>
+          </>
+        ) : (
+          <>
+            <span className="audit-chain-icon neutral">
+              <ShieldQuestion size={18} />
+            </span>
+            <div className="audit-chain-text">
+              <strong>Chain not yet verified</strong>
+              <span>Run a verification to confirm hash continuity.</span>
+            </div>
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary ui-btn-sm"
+              onClick={triggerRefresh}
+            >
+              Verify now
+            </button>
+          </>
         )}
       </div>
 
-      {/* Filter Controls Card */}
-      <div className="audit-filter-card">
-        <div className="filter-card-header">
-          <h3>Filter Audit Events</h3>
-          <span className="records-count-badge">
-            {pagination.total} Total Recorded Events
+      {logsError && (
+        <div className="ui-alert ui-alert-danger" role="alert">
+          <AlertCircle size={16} />
+          <div className="ui-alert-body">{logsError}</div>
+        </div>
+      )}
+
+      {/* Ledger */}
+      <div className="ui-card">
+        <div className="ui-card-header">
+          <div>
+            <h2>Event ledger</h2>
+            <p>{pagination.total} recorded events</p>
+          </div>
+          <span className="audit-readonly">
+            <Lock size={13} />
+            Read-only
           </span>
         </div>
 
-        <div className="audit-filters-grid">
-          {/* Action Filter */}
-          <div className="audit-filter-item">
-            <label htmlFor="filter-audit-action">Event Action</label>
-            <input
-              id="filter-audit-action"
-              type="text"
-              placeholder="e.g. EXPORT_*, LOGIN, RECORD_ATTENDANCE"
-              value={filterAction}
-              onChange={(e) => {
-                setFilterAction(e.target.value);
-                setPage(1);
-              }}
-            />
+        <div className="ui-toolbar audit-toolbar">
+          <div className="ui-field audit-field-action">
+            <label className="ui-label" htmlFor="filter-audit-action">
+              Action
+            </label>
+            <div className="ui-search">
+              <Search size={15} />
+              <input
+                id="filter-audit-action"
+                type="text"
+                className="ui-input"
+                placeholder="e.g. LOGIN, EXPORT_*"
+                value={filterAction}
+                onChange={(e) => {
+                  setFilterAction(e.target.value);
+                  setPage(1);
+                }}
+              />
+            </div>
           </div>
 
-          {/* Entity Type Filter */}
-          <div className="audit-filter-item">
-            <label htmlFor="filter-audit-entity">Entity Type</label>
+          <div className="ui-field">
+            <label className="ui-label" htmlFor="filter-audit-entity">
+              Entity type
+            </label>
             <select
               id="filter-audit-entity"
+              className="ui-select"
               value={filterEntityType}
               onChange={(e) => {
                 setFilterEntityType(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="">All Entity Types</option>
+              <option value="">All entities</option>
               <option value="Attendance">Attendance</option>
               <option value="User">User</option>
               <option value="Student">Student</option>
@@ -411,32 +505,36 @@ export default function AuditLogs() {
             </select>
           </div>
 
-          {/* Actor Role Filter */}
-          <div className="audit-filter-item">
-            <label htmlFor="filter-audit-role">Actor Role</label>
+          <div className="ui-field">
+            <label className="ui-label" htmlFor="filter-audit-role">
+              Actor role
+            </label>
             <select
               id="filter-audit-role"
+              className="ui-select"
               value={filterActorRole}
               onChange={(e) => {
                 setFilterActorRole(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="">All Roles</option>
-              <option value="admin">Administrator</option>
-              <option value="teacher">Faculty / Teacher</option>
+              <option value="">All roles</option>
+              <option value="admin">Admin</option>
+              <option value="teacher">Teacher</option>
               <option value="student">Student</option>
-              <option value="system">System / Worker</option>
+              <option value="system">System</option>
               <option value="anonymous">Anonymous</option>
             </select>
           </div>
 
-          {/* From Date */}
-          <div className="audit-filter-item">
-            <label htmlFor="filter-audit-start-date">From Date</label>
+          <div className="ui-field audit-field-date">
+            <label className="ui-label" htmlFor="filter-audit-start-date">
+              From
+            </label>
             <input
               id="filter-audit-start-date"
               type="date"
+              className="ui-input"
               value={filterStartDate}
               onChange={(e) => {
                 setFilterStartDate(e.target.value);
@@ -445,12 +543,14 @@ export default function AuditLogs() {
             />
           </div>
 
-          {/* To Date */}
-          <div className="audit-filter-item">
-            <label htmlFor="filter-audit-end-date">To Date</label>
+          <div className="ui-field audit-field-date">
+            <label className="ui-label" htmlFor="filter-audit-end-date">
+              To
+            </label>
             <input
               id="filter-audit-end-date"
               type="date"
+              className="ui-input"
               value={filterEndDate}
               onChange={(e) => {
                 setFilterEndDate(e.target.value);
@@ -458,74 +558,50 @@ export default function AuditLogs() {
               }}
             />
           </div>
-        </div>
 
-        <div className="audit-filter-footer">
           <button
             type="button"
-            className="audit-reset-btn"
+            className="ui-btn ui-btn-ghost audit-clear-btn"
             onClick={handleResetFilters}
           >
-            Clear Filters
+            Clear filters
           </button>
-          <div className="pagination-limit-selector">
-            <label htmlFor="audit-limit-select">Show per page:</label>
-            <select
-              id="audit-limit-select"
-              value={limit}
-              onChange={(e) => {
-                setLimit(Number(e.target.value));
-                setPage(1);
-              }}
-            >
-              <option value="25">25 records</option>
-              <option value="50">50 records</option>
-              <option value="100">100 records</option>
-            </select>
+        </div>
+
+        {loadingLogs ? (
+          <div className="ui-loading">
+            <span className="ui-spinner" />
+            Loading audit records...
           </div>
-        </div>
-      </div>
-
-      {/* Error Alert */}
-      {logsError && (
-        <div className="audit-error-card">
-          <span>⚠️</span>
-          <p>{logsError}</p>
-        </div>
-      )}
-
-      {/* Audit Logs Table */}
-      <div className="audit-table-card">
-        <div className="table-container">
-          {loadingLogs ? (
-            <div className="audit-loading">
-              <div className="spinner"></div>
-              <p>Loading immutable security records from MongoDB Atlas...</p>
-            </div>
-          ) : logs.length === 0 ? (
-            <div className="audit-empty-state">
-              <span className="empty-icon">📂</span>
-              <h3>No Audit Records Found</h3>
-              <p>No audit log events match the currently selected filter criteria.</p>
-              <button
-                type="button"
-                className="audit-reset-btn"
-                onClick={handleResetFilters}
-              >
-                Reset Filter Criteria
-              </button>
-            </div>
-          ) : (
-            <table className="audit-table">
+        ) : logs.length === 0 ? (
+          <div className="ui-empty">
+            <span className="ui-empty-icon">
+              <FileSearch size={20} />
+            </span>
+            <h3>No audit records found</h3>
+            <p>No events match the current filters.</p>
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary ui-btn-sm"
+              onClick={handleResetFilters}
+            >
+              Reset filters
+            </button>
+          </div>
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table audit-table">
               <thead>
                 <tr>
-                  <th>Seq #</th>
-                  <th>Timestamp</th>
-                  <th>Actor</th>
+                  <th>Seq</th>
+                  <th>Time</th>
                   <th>Action</th>
-                  <th>Target Entity</th>
-                  <th>Current Hash (SHA-256)</th>
-                  <th>Inspection</th>
+                  <th>Actor</th>
+                  <th>Entity</th>
+                  <th>Hash</th>
+                  <th className="audit-col-view">
+                    <span className="audit-sr-only">Details</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -537,54 +613,55 @@ export default function AuditLogs() {
                   return (
                     <tr
                       key={log._id || log.sequence}
-                      className={selectedLog?._id === log._id ? "selected-row" : ""}
+                      className={selectedLog?._id === log._id ? "is-selected" : ""}
                     >
-                      <td className="cell-sequence">
-                        <strong>#{log.sequence}</strong>
-                      </td>
-                      <td className="cell-timestamp">
-                        {formatTimestamp(log.timestamp)}
-                      </td>
-                      <td className="cell-actor">
-                        <div className="actor-info">
-                          <strong>{actorName}</strong>
-                          <span className={`actor-role-pill role-${log.actorRole}`}>
-                            {log.actorRole}
-                          </span>
-                        </div>
-                        {actorEmail && <span className="actor-email">{actorEmail}</span>}
-                      </td>
-                      <td className="cell-action">
-                        <span className={`action-badge ${getActionClass(log.action)}`}>
+                      <td className="ui-mono audit-seq">#{log.sequence}</td>
+                      <td className="ui-muted audit-time">{formatTimestamp(log.timestamp)}</td>
+                      <td>
+                        <span className={`ui-badge audit-action ${getActionClass(log.action)}`}>
                           {log.action}
                         </span>
                       </td>
-                      <td className="cell-entity">
-                        <div className="entity-info">
-                          <span className="entity-type">{log.entityType || "-"}</span>
-                          {log.entityId && (
-                            <span className="entity-id" title={log.entityId}>
-                              ID: {String(log.entityId).slice(-6)}
+                      <td>
+                        <div className="audit-actor">
+                          <span className="ui-cell-primary">{actorName}</span>
+                          {log.actorRole && (
+                            <span
+                              className={`ui-badge audit-role ${ROLE_BADGE[log.actorRole] || ""}`}
+                            >
+                              {log.actorRole}
                             </span>
                           )}
                         </div>
+                        {actorEmail && <div className="ui-cell-sub">{actorEmail}</div>}
                       </td>
-                      <td className="cell-hash">
-                        <code title={log.currentHash}>
-                          {truncateHash(log.currentHash, 8)}
+                      <td>
+                        <div className="ui-cell-primary audit-entity-type">
+                          {log.entityType || "-"}
+                        </div>
+                        {log.entityId && (
+                          <div className="ui-cell-sub ui-mono" title={String(log.entityId)}>
+                            ...{String(log.entityId).slice(-6)}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <code className="ui-mono ui-muted audit-hash" title={(log.hash || log.currentHash)}>
+                          {truncateHash((log.hash || log.currentHash), 8)}
                         </code>
                       </td>
-                      <td className="cell-inspect">
+                      <td className="audit-col-view">
                         <button
                           type="button"
-                          className="inspect-btn"
+                          className="ui-btn ui-btn-ghost ui-btn-icon"
                           onClick={() => {
                             setSelectedLog(log);
                             setDrawerMode("structured");
                           }}
-                          title="Inspect complete metadata and cryptographic hash linkages"
+                          title="View details"
+                          aria-label={`View details for sequence ${log.sequence}`}
                         >
-                          🔍 Inspect
+                          <Eye size={16} />
                         </button>
                       </td>
                     </tr>
@@ -592,213 +669,241 @@ export default function AuditLogs() {
                 })}
               </tbody>
             </table>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* Pagination Controls */}
         {!loadingLogs && logs.length > 0 && (
-          <div className="audit-pagination">
-            <span className="pagination-info">
-              Showing Page <strong>{pagination.page}</strong> of{" "}
-              <strong>{pagination.totalPages}</strong> ({pagination.total} records)
-            </span>
+          <div className="ui-pagination">
+            <div className="audit-page-info">
+              <span>
+                Page {pagination.page} of {pagination.totalPages} · {pagination.total} records
+              </span>
+              <label className="audit-limit">
+                <span>Rows</span>
+                <select
+                  id="audit-limit-select"
+                  className="ui-select"
+                  value={limit}
+                  onChange={(e) => {
+                    setLimit(Number(e.target.value));
+                    setPage(1);
+                  }}
+                >
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+              </label>
+            </div>
 
-            <div className="pagination-buttons">
+            <div className="ui-pagination-controls">
               <button
                 type="button"
-                className="page-btn"
+                className="ui-btn ui-btn-secondary ui-btn-icon"
                 onClick={() => setPage(1)}
                 disabled={page <= 1}
+                aria-label="First page"
+                title="First page"
               >
-                ⏮ First
+                <ChevronsLeft size={16} />
               </button>
               <button
                 type="button"
-                className="page-btn"
+                className="ui-btn ui-btn-secondary ui-btn-icon"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
+                aria-label="Previous page"
+                title="Previous page"
               >
-                ◀ Previous
+                <ChevronLeft size={16} />
               </button>
-              <span className="current-page-pill">{page}</span>
+              <span className="audit-page-current">{page}</span>
               <button
                 type="button"
-                className="page-btn"
+                className="ui-btn ui-btn-secondary ui-btn-icon"
                 onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
                 disabled={page >= pagination.totalPages}
+                aria-label="Next page"
+                title="Next page"
               >
-                Next ▶
+                <ChevronRight size={16} />
               </button>
               <button
                 type="button"
-                className="page-btn"
+                className="ui-btn ui-btn-secondary ui-btn-icon"
                 onClick={() => setPage(pagination.totalPages)}
                 disabled={page >= pagination.totalPages}
+                aria-label="Last page"
+                title="Last page"
               >
-                Last ⏭
+                <ChevronsRight size={16} />
               </button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Dual-Mode Metadata Inspection Drawer */}
+      {/* Metadata inspector */}
       {selectedLog && (
-        <div className="audit-drawer-overlay" onClick={() => setSelectedLog(null)}>
+        <div className="ui-modal-backdrop" onClick={() => setSelectedLog(null)}>
           <div
-            className="audit-drawer"
+            className="ui-modal ui-modal-lg"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
-            aria-label="Audit Log Details"
+            aria-modal="true"
+            aria-label="Audit log details"
           >
-            {/* Drawer Header */}
-            <div className="drawer-header">
-              <div>
-                <span className="drawer-subtitle">
-                  Sequence #{selectedLog.sequence} &bull; Security Inspection
-                </span>
+            <div className="ui-modal-header">
+              <div className="audit-modal-title">
                 <h2>{selectedLog.action}</h2>
+                <p>
+                  <span className="ui-mono">#{selectedLog.sequence}</span> ·{" "}
+                  {formatTimestamp(selectedLog.timestamp)}
+                </p>
               </div>
               <button
                 type="button"
-                className="drawer-close-btn"
+                className="ui-btn ui-btn-ghost ui-btn-icon"
                 onClick={() => setSelectedLog(null)}
-                aria-label="Close drawer"
+                aria-label="Close"
               >
-                ✕
+                <X size={18} />
               </button>
             </div>
 
-            {/* Drawer Content */}
-            <div className="drawer-body">
-              {/* Event Metadata Summary Cards */}
-              <div className="drawer-summary-grid">
-                <div className="summary-item">
-                  <span className="summary-label">Timestamp</span>
-                  <span className="summary-value">
-                    {formatTimestamp(selectedLog.timestamp)}
-                  </span>
+            <div className="ui-modal-body">
+              <dl className="audit-kv">
+                <div>
+                  <dt>Actor</dt>
+                  <dd>
+                    {selectedLog.actorUserId?.name || selectedLog.actorRole || "System"}
+                    {selectedLog.actorRole && (
+                      <span className="ui-muted"> ({selectedLog.actorRole})</span>
+                    )}
+                  </dd>
                 </div>
-                <div className="summary-item">
-                  <span className="summary-label">Actor</span>
-                  <span className="summary-value">
-                    {selectedLog.actorUserId?.name || selectedLog.actorRole || "System"} (
-                    {selectedLog.actorRole})
-                  </span>
+                <div>
+                  <dt>Entity</dt>
+                  <dd>
+                    {selectedLog.entityType || "-"}
+                    {selectedLog.entityId && (
+                      <span className="ui-mono ui-muted"> {String(selectedLog.entityId)}</span>
+                    )}
+                  </dd>
                 </div>
-                <div className="summary-item">
-                  <span className="summary-label">Target Entity</span>
-                  <span className="summary-value">
-                    {selectedLog.entityType || "-"}{" "}
-                    {selectedLog.entityId ? `(#${selectedLog.entityId})` : ""}
-                  </span>
+                <div>
+                  <dt>Record ID</dt>
+                  <dd className="ui-mono">{selectedLog._id}</dd>
                 </div>
-                <div className="summary-item">
-                  <span className="summary-label">Record ID</span>
-                  <span className="summary-value monospace">{selectedLog._id}</span>
+                <div>
+                  <dt>Previous hash (#{selectedLog.sequence - 1})</dt>
+                  <dd className="ui-mono audit-hash-full">
+                    {selectedLog.previousHash || "None (genesis record)"}
+                  </dd>
                 </div>
-              </div>
+                <div>
+                  <dt>Current hash</dt>
+                  <dd className="ui-mono audit-hash-full">{(selectedLog.hash || selectedLog.currentHash)}</dd>
+                </div>
+              </dl>
 
-              {/* Cryptographic Linkage Block */}
-              <div className="drawer-crypto-block">
-                <h3>🔐 Cryptographic Hash Linkage</h3>
-                <div className="crypto-item">
-                  <span className="crypto-label">Previous Hash (Sequence #{selectedLog.sequence - 1}):</span>
-                  <code className="crypto-hash">{selectedLog.previousHash || "(Genesis Block - None)"}</code>
-                </div>
-                <div className="crypto-item">
-                  <span className="crypto-label">Current Hash (SHA-256 HMAC):</span>
-                  <code className="crypto-hash highlight">{selectedLog.currentHash}</code>
-                </div>
-              </div>
-
-              {/* Metadata Inspection Panel with Dual-Mode Toggle */}
-              <div className="drawer-metadata-panel">
-                <div className="metadata-panel-header">
-                  <h3>Event Payload Metadata</h3>
-                  <div className="metadata-header-actions">
-                    <div className="mode-toggle-group">
-                      <button
-                        type="button"
-                        className={`mode-btn ${drawerMode === "structured" ? "active" : ""}`}
-                        onClick={() => setDrawerMode("structured")}
-                      >
-                        Structured Table
-                      </button>
-                      <button
-                        type="button"
-                        className={`mode-btn ${drawerMode === "raw" ? "active" : ""}`}
-                        onClick={() => setDrawerMode("raw")}
-                      >
-                        Raw JSON
-                      </button>
-                    </div>
-
+              <div className="audit-meta-head">
+                <h3>Metadata</h3>
+                <div className="audit-meta-actions">
+                  <div className="ui-segmented" role="tablist">
                     <button
                       type="button"
-                      className="copy-json-btn"
-                      onClick={() => handleCopyJson(selectedLog.metadata || {})}
-                      title="Copy JSON to clipboard"
+                      role="tab"
+                      aria-selected={drawerMode === "structured"}
+                      className={drawerMode === "structured" ? "active" : ""}
+                      onClick={() => setDrawerMode("structured")}
                     >
-                      {copySuccess ? "✓ Copied JSON!" : "📋 Copy JSON"}
+                      Structured
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={drawerMode === "raw"}
+                      className={drawerMode === "raw" ? "active" : ""}
+                      onClick={() => setDrawerMode("raw")}
+                    >
+                      Raw JSON
                     </button>
                   </div>
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn-secondary ui-btn-sm"
+                    onClick={() => handleCopyJson(selectedLog.metadata || {})}
+                    title="Copy JSON to clipboard"
+                  >
+                    {copySuccess ? <Check size={14} /> : <Copy size={14} />}
+                    {copySuccess ? "Copied" : "Copy JSON"}
+                  </button>
                 </div>
-
-                {/* Structured View */}
-                {drawerMode === "structured" && (
-                  <div className="metadata-structured-container">
-                    {!selectedLog.metadata ||
-                    typeof selectedLog.metadata !== "object" ||
-                    Object.keys(selectedLog.metadata).length === 0 ? (
-                      <div className="empty-metadata-pill">
-                        No additional metadata recorded
-                      </div>
-                    ) : (
-                      <table className="metadata-table">
-                        <thead>
-                          <tr>
-                            <th>Field Key</th>
-                            <th>Field Value</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {Object.entries(selectedLog.metadata).map(([key, val]) => {
-                            let displayVal = "";
-                            if (val === null || val === undefined) {
-                              displayVal = "null";
-                            } else if (typeof val === "object") {
-                              displayVal = JSON.stringify(val);
-                            } else {
-                              displayVal = String(val);
-                            }
-
-                            const isRedacted = displayVal === "[REDACTED]";
-
-                            return (
-                              <tr key={key}>
-                                <td className="meta-key">{key}</td>
-                                <td className={`meta-val ${isRedacted ? "meta-redacted" : ""}`}>
-                                  {displayVal}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    )}
-                  </div>
-                )}
-
-                {/* Raw JSON View */}
-                {drawerMode === "raw" && (
-                  <div className="metadata-raw-container">
-                    <pre className="json-code-block">
-                      {JSON.stringify(selectedLog.metadata || {}, null, 2)}
-                    </pre>
-                  </div>
-                )}
               </div>
+
+              {drawerMode === "structured" &&
+                (!hasMetadata ? (
+                  <div className="audit-meta-empty">No metadata recorded for this event.</div>
+                ) : (
+                  <div className="ui-table-wrap audit-meta-table-wrap">
+                    <table className="ui-table audit-meta-table">
+                      <thead>
+                        <tr>
+                          <th>Key</th>
+                          <th>Value</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(selectedLog.metadata).map(([key, val]) => {
+                          let displayVal = "";
+                          if (val === null || val === undefined) {
+                            displayVal = "null";
+                          } else if (typeof val === "object") {
+                            displayVal = JSON.stringify(val);
+                          } else {
+                            displayVal = String(val);
+                          }
+
+                          const isRedacted = displayVal === "[REDACTED]";
+
+                          return (
+                            <tr key={key}>
+                              <td className="ui-mono audit-meta-key">{key}</td>
+                              <td className="ui-mono audit-meta-val">
+                                {isRedacted ? (
+                                  <span className="ui-badge">Redacted</span>
+                                ) : (
+                                  displayVal
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
+
+              {drawerMode === "raw" && (
+                <pre className="ui-mono audit-json">
+                  {JSON.stringify(selectedLog.metadata || {}, null, 2)}
+                </pre>
+              )}
+            </div>
+
+            <div className="ui-modal-footer audit-modal-footer">
+              <span className="audit-readonly">
+                <Lock size={13} />
+                Audit records are append-only and cannot be edited or deleted.
+              </span>
+              <button
+                type="button"
+                className="ui-btn ui-btn-secondary"
+                onClick={() => setSelectedLog(null)}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

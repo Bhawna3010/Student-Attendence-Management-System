@@ -1,15 +1,23 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Eye, EyeOff, AlertCircle, LogIn } from "lucide-react";
 import { API_BASE_URL } from "../../utils/api";
-import "./Login.css";
+import AuthLayout from "../../components/AuthLayout";
 
 function Login() {
   const navigate = useNavigate();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Already signed in? Go straight to the dashboard.
+  useEffect(() => {
+    document.title = "Sign in · Attendify";
+    if (localStorage.getItem("token")) navigate("/dashboard", { replace: true });
+  }, [navigate]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -47,77 +55,78 @@ function Login() {
       }
     } catch (err) {
       console.error("Login error:", err);
-      setError("Unable to connect to the server. Please check your backend.");
+      setError("Unable to reach the server. Please make sure the backend is running.");
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="login-page">
-      <div className="login-container">
-        <div className="login-left">
-          <h1>Student Attendance</h1>
-          <p>Manage student attendance easily and efficiently.</p>
-          <div className="login-icon">📚</div>
+    <AuthLayout title="Sign in" subtitle="Welcome back. Enter your details to continue.">
+      <form className="auth-form" onSubmit={handleLogin} noValidate>
+        {error && (
+          <div className="ui-alert ui-alert-danger" role="alert">
+            <AlertCircle size={16} />
+            <div className="ui-alert-body">{error}</div>
+          </div>
+        )}
+
+        <div className="ui-field">
+          <label className="ui-label" htmlFor="login-email">Email</label>
+          <input
+            id="login-email"
+            className="ui-input"
+            type="email"
+            autoComplete="email"
+            placeholder="you@institution.edu"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (error) setError("");
+            }}
+            required
+            autoFocus
+          />
         </div>
 
-        <div className="login-right">
-          <h2>Welcome Back!</h2>
-          <p className="login-subtitle">Login to your account</p>
-
-          {error && <div className="login-alert error">{error}</div>}
-
-          <form onSubmit={handleLogin}>
-            <div className="input-group">
-              <label>Email</label>
-              <input
-                type="email"
-                placeholder="Enter your email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (error) setError("");
-                }}
-                required
-              />
-            </div>
-
-            <div className="input-group">
-              <label>Password</label>
-              <input
-                type="password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (error) setError("");
-                }}
-                required
-              />
-            </div>
-
-            <div className="remember-row">
-              <label>
-                <input type="checkbox" />
-                Remember me
-              </label>
-
-              <a href="#">Forgot Password?</a>
-            </div>
-
-            <button type="submit" className="login-btn" disabled={loading}>
-              {loading ? "Logging in..." : "Login"}
+        <div className="ui-field">
+          <label className="ui-label" htmlFor="login-password">Password</label>
+          <div className="auth-password">
+            <input
+              id="login-password"
+              className="ui-input"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (error) setError("");
+              }}
+              required
+            />
+            <button
+              type="button"
+              className="auth-password-toggle"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
-
-            <div className="login-footer">
-              Don't have an account?
-              <Link to="/register">Sign up here</Link>
-            </div>
-          </form>
+          </div>
         </div>
-      </div>
-    </div>
+
+        <button type="submit" className="ui-btn ui-btn-primary ui-btn-lg ui-btn-block" disabled={loading}>
+          {loading ? <span className="ui-spinner" style={{ borderTopColor: "#fff", width: 16, height: 16 }} /> : <LogIn size={16} />}
+          {loading ? "Signing in..." : "Sign in"}
+        </button>
+      </form>
+
+      <p className="auth-switch">
+        Don&apos;t have an account?
+        <Link to="/register">Create one</Link>
+      </p>
+    </AuthLayout>
   );
 }
 

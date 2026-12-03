@@ -1,7 +1,74 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import {
+  AlertCircle,
+  BookOpen,
+  Building2,
+  CalendarRange,
+  CheckCircle2,
+  Clock,
+  Pencil,
+  Plus,
+  Power,
+  School,
+  Search,
+  Star,
+  UserCheck,
+  X,
+} from "lucide-react";
 import { getAuthHeaders, API_BASE_URL } from "../../utils/api";
 import "./Academic.css";
+
+const TAB_META = [
+  {
+    key: "sessions",
+    label: "Sessions",
+    singular: "Session",
+    icon: CalendarRange,
+    description: "Academic year or term with a start and end date.",
+  },
+  {
+    key: "departments",
+    label: "Departments",
+    singular: "Department",
+    icon: Building2,
+    description: "Department or faculty that owns classes and subjects.",
+  },
+  {
+    key: "classes",
+    label: "Class Sections",
+    singular: "Class Section",
+    icon: School,
+    description: "A cohort of students in a department, semester and section.",
+  },
+  {
+    key: "subjects",
+    label: "Subjects",
+    singular: "Subject",
+    icon: BookOpen,
+    description: "A course offered by a department in a semester.",
+  },
+  {
+    key: "slots",
+    label: "Period Slots",
+    singular: "Period Slot",
+    icon: Clock,
+    description: "A fixed time slot in the daily timetable.",
+  },
+  {
+    key: "assignments",
+    label: "Teacher Assignments",
+    singular: "Teacher Assignment",
+    icon: UserCheck,
+    description: "Assign a teacher to a subject for a class section.",
+  },
+];
+
+function StatusBadge({ status }) {
+  if (status === "Active") return <span className="ui-badge ui-badge-success">{status}</span>;
+  if (status === "Upcoming") return <span className="ui-badge ui-badge-info">{status}</span>;
+  return <span className="ui-badge">{status || "-"}</span>;
+}
 
 // Helper: Format YYYY-MM-DD or ISO string into DD/MM/YYYY
 const formatDate = (dateStr) => {
@@ -553,473 +620,469 @@ function Academic() {
     assignments,
   ]);
 
+  const activeMeta = TAB_META.find((t) => t.key === activeTab) || TAB_META[0];
+  const tabCounts = {
+    sessions: sessions.length,
+    departments: departments.length,
+    classes: classSections.length,
+    subjects: subjects.length,
+    slots: periodSlots.length,
+    assignments: assignments.length,
+  };
+  const ActiveIcon = activeMeta.icon;
+
+  const renderActions = (onEdit, onDelete, extra = null) => (
+    <div className="academic-row-actions">
+      {extra}
+      <button type="button" className="ui-btn ui-btn-ghost ui-btn-sm" onClick={onEdit}>
+        <Pencil size={14} />
+        Edit
+      </button>
+      <button type="button" className="ui-btn ui-btn-danger-outline ui-btn-sm" onClick={onDelete}>
+        <Power size={14} />
+        Deactivate
+      </button>
+    </div>
+  );
+
+  const renderTable = () => {
+    if (activeTab === "sessions") {
+      return (
+        <table className="ui-table">
+          <thead>
+            <tr>
+              <th>Session</th>
+              <th>Start date</th>
+              <th>End date</th>
+              <th>Current</th>
+              <th>Status</th>
+              <th className="academic-actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredData.map((s) => (
+              <tr key={s._id}>
+                <td className="ui-cell-primary">{s.name}</td>
+                <td>{formatDate(s.startDate)}</td>
+                <td>{formatDate(s.endDate)}</td>
+                <td>
+                  {s.isCurrent ? (
+                    <span className="ui-badge ui-badge-primary">
+                      <Star size={12} />
+                      Current
+                    </span>
+                  ) : (
+                    <span className="ui-muted">-</span>
+                  )}
+                </td>
+                <td><StatusBadge status={s.status} /></td>
+                <td className="academic-actions-col">
+                  {renderActions(
+                    () => handleOpenEdit(s),
+                    () => handleDelete(s._id, s.name, "sessions"),
+                    !s.isCurrent && (
+                      <button
+                        type="button"
+                        className="ui-btn ui-btn-secondary ui-btn-sm"
+                        onClick={() => handleActivateSession(s._id, s.name)}
+                        title="Set as the current academic session"
+                      >
+                        <Star size={14} />
+                        Make current
+                      </button>
+                    )
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+
+    if (activeTab === "departments") {
+      return (
+        <table className="ui-table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Department</th>
+              <th>Status</th>
+              <th className="academic-actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredData.map((d) => (
+              <tr key={d._id}>
+                <td><span className="ui-mono">{d.code}</span></td>
+                <td className="ui-cell-primary">{d.name}</td>
+                <td><StatusBadge status={d.status} /></td>
+                <td className="academic-actions-col">
+                  {renderActions(
+                    () => handleOpenEdit(d),
+                    () => handleDelete(d._id, d.name, "departments")
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+
+    if (activeTab === "classes") {
+      return (
+        <table className="ui-table">
+          <thead>
+            <tr>
+              <th>Class</th>
+              <th>Department</th>
+              <th>Session</th>
+              <th>Degree</th>
+              <th>Semester / Section</th>
+              <th className="num">Capacity</th>
+              <th>Status</th>
+              <th className="academic-actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredData.map((c) => (
+              <tr key={c._id}>
+                <td className="ui-cell-primary">{c.name}</td>
+                <td>
+                  {c.departmentId?.code ? (
+                    <span className="ui-mono">{c.departmentId.code}</span>
+                  ) : (
+                    "-"
+                  )}
+                </td>
+                <td>{c.academicSessionId?.name || "-"}</td>
+                <td>
+                  {c.degree}
+                  <div className="ui-cell-sub">Year {c.year}</div>
+                </td>
+                <td>Sem {c.semester} · Sec {c.section}</td>
+                <td className="num">{c.capacity || 60}</td>
+                <td><StatusBadge status={c.status} /></td>
+                <td className="academic-actions-col">
+                  {renderActions(
+                    () => handleOpenEdit(c),
+                    () => handleDelete(c._id, c.name, "classes")
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+
+    if (activeTab === "subjects") {
+      return (
+        <table className="ui-table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Subject</th>
+              <th>Department</th>
+              <th>Type</th>
+              <th className="num">Credits</th>
+              <th className="num">Lectures / wk</th>
+              <th>Semester</th>
+              <th>Status</th>
+              <th className="academic-actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredData.map((sub) => (
+              <tr key={sub._id}>
+                <td><span className="ui-mono">{sub.code}</span></td>
+                <td className="ui-cell-primary">{sub.name}</td>
+                <td>
+                  {sub.departmentId?.code ? (
+                    <span className="ui-mono">{sub.departmentId.code}</span>
+                  ) : (
+                    "-"
+                  )}
+                </td>
+                <td>
+                  <span className={`ui-badge ${sub.type === "Theory" ? "" : "ui-badge-info"}`}>
+                    {sub.type}
+                  </span>
+                </td>
+                <td className="num">{sub.credits}</td>
+                <td className="num">{sub.weeklyLectures}</td>
+                <td>Sem {sub.semester}</td>
+                <td><StatusBadge status={sub.status} /></td>
+                <td className="academic-actions-col">
+                  {renderActions(
+                    () => handleOpenEdit(sub),
+                    () => handleDelete(sub._id, sub.name, "subjects")
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+
+    if (activeTab === "slots") {
+      return (
+        <table className="ui-table">
+          <thead>
+            <tr>
+              <th>Period</th>
+              <th>Name</th>
+              <th>Time</th>
+              <th>Type</th>
+              <th>Status</th>
+              <th className="academic-actions-col">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredData.map((slot) => (
+              <tr key={slot._id}>
+                <td className="ui-cell-primary">Period {slot.periodNumber}</td>
+                <td>{slot.name}</td>
+                <td>
+                  <span className="ui-mono">
+                    {slot.startTime} – {slot.endTime}
+                  </span>
+                </td>
+                <td>
+                  {slot.isBreak ? (
+                    <span className="ui-badge ui-badge-warning">Break</span>
+                  ) : (
+                    <span className="ui-badge">Lecture</span>
+                  )}
+                </td>
+                <td><StatusBadge status={slot.status} /></td>
+                <td className="academic-actions-col">
+                  {renderActions(
+                    () => handleOpenEdit(slot),
+                    () => handleDelete(slot._id, slot.name, "period-slots")
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+    }
+
+    return (
+      <table className="ui-table">
+        <thead>
+          <tr>
+            <th>Teacher</th>
+            <th>Class section</th>
+            <th>Subject</th>
+            <th>Session</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th className="academic-actions-col">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {filteredData.map((a) => (
+            <tr key={a._id}>
+              <td>
+                <div className="ui-cell-primary">{a.teacherId?.name || "Teacher"}</div>
+                {a.teacherId?.email && <div className="ui-cell-sub">{a.teacherId.email}</div>}
+              </td>
+              <td>{a.classSectionId?.name || "-"}</td>
+              <td>
+                <div className="ui-cell-primary">{a.subjectId?.name || "-"}</div>
+                {a.subjectId?.code && (
+                  <div className="ui-cell-sub ui-mono">{a.subjectId.code}</div>
+                )}
+              </td>
+              <td>{a.academicSessionId?.name || "-"}</td>
+              <td>
+                {a.isPrimary ? (
+                  <span className="ui-badge ui-badge-primary">Primary</span>
+                ) : (
+                  <span className="ui-badge">Secondary</span>
+                )}
+              </td>
+              <td><StatusBadge status={a.status} /></td>
+              <td className="academic-actions-col">
+                {renderActions(
+                  () => handleOpenEdit(a),
+                  () => handleDelete(a._id, "Assignment", "teacher-assignments")
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  };
+
+  const requiredMark = <span className="academic-required">*</span>;
+
   return (
     <div className="academic-page">
-      {/* Top Navigation */}
-      <Link to="/dashboard" className="academic-back-btn">
-        ← Back to Dashboard
-      </Link>
-
       {/* Header */}
-      <div className="academic-header">
+      <div className="ui-page-header">
         <div>
-          <h1>Institutional Academic Master Management</h1>
-          <p>Configure academic sessions, departments, class sections, subjects, slots, and faculty allocations</p>
+          <h1>Academic Setup</h1>
+          <p>Manage sessions, departments, classes, subjects, period slots and teacher assignments.</p>
         </div>
-
-        <button className="primary-add-btn" onClick={handleOpenAdd}>
-          + Add New {activeTab === "sessions" ? "Session" : activeTab === "departments" ? "Department" : activeTab === "classes" ? "Class Section" : activeTab === "subjects" ? "Subject" : activeTab === "slots" ? "Period Slot" : "Teacher Assignment"}
-        </button>
+        <div className="ui-page-actions">
+          <button type="button" className="ui-btn ui-btn-primary" onClick={handleOpenAdd}>
+            <Plus size={16} />
+            Add {activeMeta.singular}
+          </button>
+        </div>
       </div>
 
-      {/* Alert Banners */}
+      {/* Alerts */}
       {successMessage && (
-        <div className="academic-banner success">
-          <span>✅ {successMessage}</span>
-          <button className="close-banner-btn" onClick={() => setSuccessMessage(null)}>✕</button>
+        <div className="ui-alert ui-alert-success" role="status">
+          <CheckCircle2 size={16} />
+          <div className="ui-alert-body">{successMessage}</div>
+          <button
+            type="button"
+            className="ui-alert-close"
+            onClick={() => setSuccessMessage(null)}
+            aria-label="Dismiss"
+          >
+            <X size={16} />
+          </button>
         </div>
       )}
 
-      {errorMessage && (
-        <div className="academic-banner error">
-          <span>⚠️ {errorMessage}</span>
-          <button className="close-banner-btn" onClick={() => setErrorMessage(null)}>✕</button>
+      {errorMessage && !showModal && (
+        <div className="ui-alert ui-alert-danger" role="alert">
+          <AlertCircle size={16} />
+          <div className="ui-alert-body">{errorMessage}</div>
+          <button
+            type="button"
+            className="ui-alert-close"
+            onClick={() => setErrorMessage(null)}
+            aria-label="Dismiss"
+          >
+            <X size={16} />
+          </button>
         </div>
       )}
 
-      {/* Tabs Bar */}
-      <div className="academic-tabs">
-        <button
-          className={`tab-btn ${activeTab === "sessions" ? "active" : ""}`}
-          onClick={() => { setActiveTab("sessions"); setSearchQuery(""); }}
-        >
-          📅 Academic Sessions <span className="tab-count-badge">{sessions.length}</span>
-        </button>
-        <button
-          className={`tab-btn ${activeTab === "departments" ? "active" : ""}`}
-          onClick={() => { setActiveTab("departments"); setSearchQuery(""); }}
-        >
-          🏢 Departments <span className="tab-count-badge">{departments.length}</span>
-        </button>
-        <button
-          className={`tab-btn ${activeTab === "classes" ? "active" : ""}`}
-          onClick={() => { setActiveTab("classes"); setSearchQuery(""); }}
-        >
-          🏫 Class Sections <span className="tab-count-badge">{classSections.length}</span>
-        </button>
-        <button
-          className={`tab-btn ${activeTab === "subjects" ? "active" : ""}`}
-          onClick={() => { setActiveTab("subjects"); setSearchQuery(""); }}
-        >
-          📚 Subjects <span className="tab-count-badge">{subjects.length}</span>
-        </button>
-        <button
-          className={`tab-btn ${activeTab === "slots" ? "active" : ""}`}
-          onClick={() => { setActiveTab("slots"); setSearchQuery(""); }}
-        >
-          ⏰ Period Slots <span className="tab-count-badge">{periodSlots.length}</span>
-        </button>
-        <button
-          className={`tab-btn ${activeTab === "assignments" ? "active" : ""}`}
-          onClick={() => { setActiveTab("assignments"); setSearchQuery(""); }}
-        >
-          👨‍🏫 Teacher Allocations <span className="tab-count-badge">{assignments.length}</span>
-        </button>
+      {/* Tabs */}
+      <div className="ui-tabs" role="tablist">
+        {TAB_META.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`ui-tab ${isActive ? "active" : ""}`}
+              onClick={() => { setActiveTab(tab.key); setSearchQuery(""); }}
+            >
+              <Icon size={16} />
+              {tab.label}
+              <span className={`ui-badge ${isActive ? "ui-badge-primary" : ""}`}>
+                {tabCounts[tab.key]}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Content Card */}
-      <div className="academic-content-card">
-        {/* Control Bar */}
-        <div className="academic-control-bar">
-          <div className="tab-title-group">
-            <h2>
-              {activeTab === "sessions" && "Academic Sessions & Calendar Terms"}
-              {activeTab === "departments" && "Academic Departments & Faculties"}
-              {activeTab === "classes" && "Class Sections & Cohorts"}
-              {activeTab === "subjects" && "Curriculum Subjects & Course Offerings"}
-              {activeTab === "slots" && "Institutional Timetable Period Slots"}
-              {activeTab === "assignments" && "Faculty Class & Subject Allocations"}
-            </h2>
-            <p>Showing {filteredData.length} records</p>
+      {/* Content */}
+      <div className="ui-card">
+        <div className="ui-card-header academic-card-header">
+          <div>
+            <h2>{activeMeta.label}</h2>
+            <p>
+              Showing {filteredData.length} {filteredData.length === 1 ? "record" : "records"}
+            </p>
           </div>
-
-          <input
-            type="text"
-            className="search-box"
-            placeholder="🔍 Search in this tab..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
+          <div className="ui-search academic-search">
+            <Search size={16} />
+            <input
+              type="text"
+              className="ui-input"
+              placeholder={`Search ${activeMeta.label.toLowerCase()}`}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              aria-label="Search records"
+            />
+          </div>
         </div>
 
-        {/* Table View */}
-        <div className="table-responsive">
-          {loading ? (
-            <p className="empty-cell">⏳ Loading master data from server...</p>
-          ) : (
-            <table>
-              {/* TAB 1: SESSIONS */}
-              {activeTab === "sessions" && (
-                <>
-                  <thead>
-                    <tr>
-                      <th>Session Name</th>
-                      <th>Start Date</th>
-                      <th>End Date</th>
-                      <th>Current Flag</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredData.length > 0 ? (
-                      filteredData.map((s) => (
-                        <tr key={s._id}>
-                          <td><strong>{s.name}</strong></td>
-                          <td>{formatDate(s.startDate)}</td>
-                          <td>{formatDate(s.endDate)}</td>
-                          <td>
-                            {s.isCurrent ? (
-                              <span className="badge badge-current">⭐ Current</span>
-                            ) : (
-                              <span className="badge badge-inactive">Regular</span>
-                            )}
-                          </td>
-                          <td>
-                            <span className={`badge ${s.status === "Active" ? "badge-active" : "badge-archived"}`}>
-                              {s.status}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="action-cell">
-                              {!s.isCurrent && (
-                                <button
-                                  className="action-btn activate"
-                                  onClick={() => handleActivateSession(s._id, s.name)}
-                                  title="Set as Current Active Session"
-                                >
-                                  Make Current
-                                </button>
-                              )}
-                              <button className="action-btn edit" onClick={() => handleOpenEdit(s)}>
-                                ✏️ Edit
-                              </button>
-                              <button
-                                className="action-btn delete"
-                                onClick={() => handleDelete(s._id, s.name, "sessions")}
-                              >
-                                Deactivate
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr><td colSpan="6" className="empty-cell">No academic sessions found.</td></tr>
-                    )}
-                  </tbody>
-                </>
-              )}
-
-              {/* TAB 2: DEPARTMENTS */}
-              {activeTab === "departments" && (
-                <>
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Department Name</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredData.length > 0 ? (
-                      filteredData.map((d) => (
-                        <tr key={d._id}>
-                          <td><code>{d.code}</code></td>
-                          <td><strong>{d.name}</strong></td>
-                          <td>
-                            <span className={`badge ${d.status === "Active" ? "badge-active" : "badge-archived"}`}>
-                              {d.status}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="action-cell">
-                              <button className="action-btn edit" onClick={() => handleOpenEdit(d)}>
-                                ✏️ Edit
-                              </button>
-                              <button
-                                className="action-btn delete"
-                                onClick={() => handleDelete(d._id, d.name, "departments")}
-                              >
-                                Deactivate
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr><td colSpan="4" className="empty-cell">No departments found.</td></tr>
-                    )}
-                  </tbody>
-                </>
-              )}
-
-              {/* TAB 3: CLASSES */}
-              {activeTab === "classes" && (
-                <>
-                  <thead>
-                    <tr>
-                      <th>Class Name</th>
-                      <th>Department</th>
-                      <th>Academic Session</th>
-                      <th>Degree & Year</th>
-                      <th>Sem / Sec</th>
-                      <th>Capacity</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredData.length > 0 ? (
-                      filteredData.map((c) => (
-                        <tr key={c._id}>
-                          <td><strong>{c.name}</strong></td>
-                          <td>{c.departmentId?.code || "-"}</td>
-                          <td>{c.academicSessionId?.name || "-"}</td>
-                          <td>{c.degree} (Yr {c.year})</td>
-                          <td>Sem {c.semester} - Sec {c.section}</td>
-                          <td>{c.capacity || 60}</td>
-                          <td>
-                            <span className={`badge ${c.status === "Active" ? "badge-active" : "badge-archived"}`}>
-                              {c.status}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="action-cell">
-                              <button className="action-btn edit" onClick={() => handleOpenEdit(c)}>
-                                ✏️ Edit
-                              </button>
-                              <button
-                                className="action-btn delete"
-                                onClick={() => handleDelete(c._id, c.name, "classes")}
-                              >
-                                Deactivate
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr><td colSpan="8" className="empty-cell">No class sections found.</td></tr>
-                    )}
-                  </tbody>
-                </>
-              )}
-
-              {/* TAB 4: SUBJECTS */}
-              {activeTab === "subjects" && (
-                <>
-                  <thead>
-                    <tr>
-                      <th>Code</th>
-                      <th>Subject Name</th>
-                      <th>Department</th>
-                      <th>Type</th>
-                      <th>Credits</th>
-                      <th>Lectures/Wk</th>
-                      <th>Semester</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredData.length > 0 ? (
-                      filteredData.map((sub) => (
-                        <tr key={sub._id}>
-                          <td><code>{sub.code}</code></td>
-                          <td><strong>{sub.name}</strong></td>
-                          <td>{sub.departmentId?.code || "-"}</td>
-                          <td>
-                            <span className={`badge ${sub.type === "Theory" ? "badge-theory" : "badge-practical"}`}>
-                              {sub.type}
-                            </span>
-                          </td>
-                          <td>{sub.credits}</td>
-                          <td>{sub.weeklyLectures}</td>
-                          <td>Sem {sub.semester}</td>
-                          <td>
-                            <span className={`badge ${sub.status === "Active" ? "badge-active" : "badge-archived"}`}>
-                              {sub.status}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="action-cell">
-                              <button className="action-btn edit" onClick={() => handleOpenEdit(sub)}>
-                                ✏️ Edit
-                              </button>
-                              <button
-                                className="action-btn delete"
-                                onClick={() => handleDelete(sub._id, sub.name, "subjects")}
-                              >
-                                Deactivate
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr><td colSpan="9" className="empty-cell">No subjects found.</td></tr>
-                    )}
-                  </tbody>
-                </>
-              )}
-
-              {/* TAB 5: PERIOD SLOTS */}
-              {activeTab === "slots" && (
-                <>
-                  <thead>
-                    <tr>
-                      <th>Period #</th>
-                      <th>Slot Name</th>
-                      <th>Time Window</th>
-                      <th>Break?</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredData.length > 0 ? (
-                      filteredData.map((slot) => (
-                        <tr key={slot._id}>
-                          <td><strong>Period {slot.periodNumber}</strong></td>
-                          <td>{slot.name}</td>
-                          <td><code>{slot.startTime} - {slot.endTime}</code></td>
-                          <td>
-                            {slot.isBreak ? (
-                              <span className="badge badge-break">Break</span>
-                            ) : (
-                              <span className="badge badge-active">Lecture</span>
-                            )}
-                          </td>
-                          <td>
-                            <span className={`badge ${slot.status === "Active" ? "badge-active" : "badge-inactive"}`}>
-                              {slot.status}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="action-cell">
-                              <button className="action-btn edit" onClick={() => handleOpenEdit(slot)}>
-                                ✏️ Edit
-                              </button>
-                              <button
-                                className="action-btn delete"
-                                onClick={() => handleDelete(slot._id, slot.name, "period-slots")}
-                              >
-                                Deactivate
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr><td colSpan="6" className="empty-cell">No period slots found.</td></tr>
-                    )}
-                  </tbody>
-                </>
-              )}
-
-              {/* TAB 6: TEACHER ASSIGNMENTS */}
-              {activeTab === "assignments" && (
-                <>
-                  <thead>
-                    <tr>
-                      <th>Teacher</th>
-                      <th>Class Section</th>
-                      <th>Subject</th>
-                      <th>Session</th>
-                      <th>Primary</th>
-                      <th>Status</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredData.length > 0 ? (
-                      filteredData.map((a) => (
-                        <tr key={a._id}>
-                          <td>
-                            <strong>{a.teacherId?.name || "Teacher"}</strong>
-                            <br />
-                            <small style={{ color: "#64748b" }}>{a.teacherId?.email}</small>
-                          </td>
-                          <td>{a.classSectionId?.name || "-"}</td>
-                          <td>
-                            <strong>{a.subjectId?.code}</strong> - {a.subjectId?.name}
-                          </td>
-                          <td>{a.academicSessionId?.name || "-"}</td>
-                          <td>
-                            {a.isPrimary ? (
-                              <span className="badge badge-primary">Primary</span>
-                            ) : (
-                              <span className="badge badge-inactive">Secondary</span>
-                            )}
-                          </td>
-                          <td>
-                            <span className={`badge ${a.status === "Active" ? "badge-active" : "badge-inactive"}`}>
-                              {a.status}
-                            </span>
-                          </td>
-                          <td>
-                            <div className="action-cell">
-                              <button className="action-btn edit" onClick={() => handleOpenEdit(a)}>
-                                ✏️ Edit
-                              </button>
-                              <button
-                                className="action-btn delete"
-                                onClick={() => handleDelete(a._id, "Assignment", "teacher-assignments")}
-                              >
-                                Deactivate
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr><td colSpan="7" className="empty-cell">No teacher assignments found.</td></tr>
-                    )}
-                  </tbody>
-                </>
-              )}
-            </table>
-          )}
-        </div>
+        {loading ? (
+          <div className="ui-loading">
+            <span className="ui-spinner" />
+            Loading academic data
+          </div>
+        ) : filteredData.length === 0 ? (
+          <div className="ui-empty">
+            <div className="ui-empty-icon">
+              <ActiveIcon size={20} />
+            </div>
+            <h3>
+              {searchQuery.trim() ? "No matching records" : `No ${activeMeta.label.toLowerCase()} yet`}
+            </h3>
+            <p>
+              {searchQuery.trim()
+                ? "Try a different search term."
+                : `Add your first ${activeMeta.singular.toLowerCase()} to get started.`}
+            </p>
+          </div>
+        ) : (
+          <div className="ui-table-wrap">{renderTable()}</div>
+        )}
       </div>
 
-      {/* DYNAMIC MODAL (For Add / Edit) */}
+      {/* Add / Edit modal */}
       {showModal && (
-        <div className="academic-modal-backdrop" onClick={() => setShowModal(false)}>
-          <div className="academic-modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>
-                {modalMode === "add" ? "Add New" : "Edit"}{" "}
-                {activeTab === "sessions" && "Academic Session"}
-                {activeTab === "departments" && "Department"}
-                {activeTab === "classes" && "Class Section"}
-                {activeTab === "subjects" && "Subject"}
-                {activeTab === "slots" && "Period Slot"}
-                {activeTab === "assignments" && "Teacher Assignment"}
-              </h3>
-              <button className="modal-close-btn" onClick={() => setShowModal(false)}>✕</button>
+        <div className="ui-modal-backdrop" onClick={() => setShowModal(false)}>
+          <div
+            className="ui-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="academic-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="ui-modal-header">
+              <div>
+                <h3 id="academic-modal-title">
+                  {modalMode === "add" ? "Add" : "Edit"} {activeMeta.singular.toLowerCase()}
+                </h3>
+                <p>{activeMeta.description}</p>
+              </div>
+              <button
+                type="button"
+                className="ui-btn ui-btn-ghost ui-btn-icon"
+                onClick={() => setShowModal(false)}
+                aria-label="Close"
+              >
+                <X size={18} />
+              </button>
             </div>
 
-            <form onSubmit={handleModalSubmit}>
-              <div className="modal-body">
-                {/* 1. SESSION FORM */}
+            <form onSubmit={handleModalSubmit} className="academic-modal-form">
+              <div className="ui-modal-body">
+                {errorMessage && (
+                  <div className="ui-alert ui-alert-danger" role="alert">
+                    <AlertCircle size={16} />
+                    <div className="ui-alert-body">{errorMessage}</div>
+                  </div>
+                )}
+
+                {/* Session form */}
                 {activeTab === "sessions" && (
-                  <div className="modal-form-grid">
-                    <div className="modal-form-group full-width">
-                      <label>Session Name <span className="required-mark">*</span></label>
+                  <div className="ui-form-grid">
+                    <div className="ui-field academic-span-full">
+                      <label className="ui-label" htmlFor="ac-session-name">Session name {requiredMark}</label>
                       <input
+                        id="ac-session-name"
+                        className="ui-input"
                         type="text"
                         placeholder="e.g. 2026-2027"
                         value={sessionForm.name}
@@ -1027,27 +1090,33 @@ function Academic() {
                         required
                       />
                     </div>
-                    <div className="modal-form-group">
-                      <label>Start Date <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-session-start">Start date {requiredMark}</label>
                       <input
+                        id="ac-session-start"
+                        className="ui-input"
                         type="date"
                         value={sessionForm.startDate}
                         onChange={(e) => setSessionForm({ ...sessionForm, startDate: e.target.value })}
                         required
                       />
                     </div>
-                    <div className="modal-form-group">
-                      <label>End Date <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-session-end">End date {requiredMark}</label>
                       <input
+                        id="ac-session-end"
+                        className="ui-input"
                         type="date"
                         value={sessionForm.endDate}
                         onChange={(e) => setSessionForm({ ...sessionForm, endDate: e.target.value })}
                         required
                       />
                     </div>
-                    <div className="modal-form-group">
-                      <label>Status</label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-session-status">Status</label>
                       <select
+                        id="ac-session-status"
+                        className="ui-select"
                         value={sessionForm.status}
                         onChange={(e) => setSessionForm({ ...sessionForm, status: e.target.value })}
                       >
@@ -1056,35 +1125,41 @@ function Academic() {
                         <option value="Archived">Archived</option>
                       </select>
                     </div>
-                    <div className="modal-form-group">
-                      <label className="checkbox-label">
+                    <div className="ui-field academic-span-full">
+                      <label className="ui-checkbox">
                         <input
                           type="checkbox"
                           checked={sessionForm.isCurrent}
                           onChange={(e) => setSessionForm({ ...sessionForm, isCurrent: e.target.checked })}
                         />
-                        Set as Current Session
+                        Set as current session
                       </label>
+                      <span className="ui-help">The current session is used as the default across the app.</span>
                     </div>
                   </div>
                 )}
 
-                {/* 2. DEPARTMENT FORM */}
+                {/* Department form */}
                 {activeTab === "departments" && (
-                  <div className="modal-form-grid">
-                    <div className="modal-form-group">
-                      <label>Department Code <span className="required-mark">*</span></label>
+                  <div className="ui-form-grid">
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-dept-code">Code {requiredMark}</label>
                       <input
+                        id="ac-dept-code"
+                        className="ui-input"
                         type="text"
                         placeholder="e.g. CSE"
                         value={deptForm.code}
                         onChange={(e) => setDeptForm({ ...deptForm, code: e.target.value.toUpperCase() })}
                         required
                       />
+                      <span className="ui-help">Short unique code, stored in uppercase.</span>
                     </div>
-                    <div className="modal-form-group">
-                      <label>Status</label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-dept-status">Status</label>
                       <select
+                        id="ac-dept-status"
+                        className="ui-select"
                         value={deptForm.status}
                         onChange={(e) => setDeptForm({ ...deptForm, status: e.target.value })}
                       >
@@ -1092,9 +1167,11 @@ function Academic() {
                         <option value="Archived">Archived</option>
                       </select>
                     </div>
-                    <div className="modal-form-group full-width">
-                      <label>Department Name <span className="required-mark">*</span></label>
+                    <div className="ui-field academic-span-full">
+                      <label className="ui-label" htmlFor="ac-dept-name">Department name {requiredMark}</label>
                       <input
+                        id="ac-dept-name"
+                        className="ui-input"
                         type="text"
                         placeholder="e.g. Computer Science & Engineering"
                         value={deptForm.name}
@@ -1105,38 +1182,44 @@ function Academic() {
                   </div>
                 )}
 
-                {/* 3. CLASS SECTION FORM */}
+                {/* Class section form */}
                 {activeTab === "classes" && (
-                  <div className="modal-form-grid">
-                    <div className="modal-form-group">
-                      <label>Academic Session <span className="required-mark">*</span></label>
+                  <div className="ui-form-grid">
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-class-session">Academic session {requiredMark}</label>
                       <select
+                        id="ac-class-session"
+                        className="ui-select"
                         value={classForm.academicSessionId}
                         onChange={(e) => setClassForm({ ...classForm, academicSessionId: e.target.value })}
                         required
                       >
-                        <option value="">-- Select Session --</option>
+                        <option value="">Select session</option>
                         {sessions.map((s) => (
                           <option key={s._id} value={s._id}>{s.name}</option>
                         ))}
                       </select>
                     </div>
-                    <div className="modal-form-group">
-                      <label>Department <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-class-dept">Department {requiredMark}</label>
                       <select
+                        id="ac-class-dept"
+                        className="ui-select"
                         value={classForm.departmentId}
                         onChange={(e) => setClassForm({ ...classForm, departmentId: e.target.value })}
                         required
                       >
-                        <option value="">-- Select Department --</option>
+                        <option value="">Select department</option>
                         {departments.map((d) => (
                           <option key={d._id} value={d._id}>{d.name} ({d.code})</option>
                         ))}
                       </select>
                     </div>
-                    <div className="modal-form-group">
-                      <label>Degree / Program <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-class-degree">Degree / program {requiredMark}</label>
                       <input
+                        id="ac-class-degree"
+                        className="ui-input"
                         type="text"
                         placeholder="e.g. B.Tech"
                         value={classForm.degree}
@@ -1144,9 +1227,11 @@ function Academic() {
                         required
                       />
                     </div>
-                    <div className="modal-form-group">
-                      <label>Semester (1-12) <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-class-sem">Semester {requiredMark}</label>
                       <input
+                        id="ac-class-sem"
+                        className="ui-input"
                         type="number"
                         min="1"
                         max="12"
@@ -1154,43 +1239,54 @@ function Academic() {
                         onChange={(e) => setClassForm({ ...classForm, semester: Number(e.target.value) })}
                         required
                       />
+                      <span className="ui-help">1 to 12.</span>
                     </div>
-                    <div className="modal-form-group">
-                      <label>Section (e.g. A, B) <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-class-section">Section {requiredMark}</label>
                       <input
+                        id="ac-class-section"
+                        className="ui-input"
                         type="text"
+                        placeholder="e.g. A"
                         value={classForm.section}
                         onChange={(e) => setClassForm({ ...classForm, section: e.target.value.toUpperCase() })}
                         required
                       />
                     </div>
-                    <div className="modal-form-group">
-                      <label>Capacity</label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-class-capacity">Capacity</label>
                       <input
+                        id="ac-class-capacity"
+                        className="ui-input"
                         type="number"
                         min="1"
                         value={classForm.capacity}
                         onChange={(e) => setClassForm({ ...classForm, capacity: Number(e.target.value) })}
                       />
                     </div>
-                    <div className="modal-form-group full-width">
-                      <label>Class Name (Optional)</label>
+                    <div className="ui-field academic-span-full">
+                      <label className="ui-label" htmlFor="ac-class-name">Class name</label>
                       <input
+                        id="ac-class-name"
+                        className="ui-input"
                         type="text"
-                        placeholder="Leave blank to auto-generate (e.g. B.Tech CSE - Sec A)"
+                        placeholder="e.g. B.Tech CSE - Sec A"
                         value={classForm.name}
                         onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
                       />
+                      <span className="ui-help">Optional. Leave blank to generate it automatically.</span>
                     </div>
                   </div>
                 )}
 
-                {/* 4. SUBJECT FORM */}
+                {/* Subject form */}
                 {activeTab === "subjects" && (
-                  <div className="modal-form-grid">
-                    <div className="modal-form-group">
-                      <label>Subject Code <span className="required-mark">*</span></label>
+                  <div className="ui-form-grid">
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-sub-code">Subject code {requiredMark}</label>
                       <input
+                        id="ac-sub-code"
+                        className="ui-input"
                         type="text"
                         placeholder="e.g. CS101"
                         value={subjectForm.code}
@@ -1198,9 +1294,11 @@ function Academic() {
                         required
                       />
                     </div>
-                    <div className="modal-form-group">
-                      <label>Type <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-sub-type">Type {requiredMark}</label>
                       <select
+                        id="ac-sub-type"
+                        className="ui-select"
                         value={subjectForm.type}
                         onChange={(e) => setSubjectForm({ ...subjectForm, type: e.target.value })}
                       >
@@ -1209,9 +1307,11 @@ function Academic() {
                         <option value="Lab">Lab</option>
                       </select>
                     </div>
-                    <div className="modal-form-group full-width">
-                      <label>Subject Name <span className="required-mark">*</span></label>
+                    <div className="ui-field academic-span-full">
+                      <label className="ui-label" htmlFor="ac-sub-name">Subject name {requiredMark}</label>
                       <input
+                        id="ac-sub-name"
+                        className="ui-input"
                         type="text"
                         placeholder="e.g. Programming in C"
                         value={subjectForm.name}
@@ -1219,35 +1319,41 @@ function Academic() {
                         required
                       />
                     </div>
-                    <div className="modal-form-group">
-                      <label>Academic Session <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-sub-session">Academic session {requiredMark}</label>
                       <select
+                        id="ac-sub-session"
+                        className="ui-select"
                         value={subjectForm.academicSessionId}
                         onChange={(e) => setSubjectForm({ ...subjectForm, academicSessionId: e.target.value })}
                         required
                       >
-                        <option value="">-- Select Session --</option>
+                        <option value="">Select session</option>
                         {sessions.map((s) => (
                           <option key={s._id} value={s._id}>{s.name}</option>
                         ))}
                       </select>
                     </div>
-                    <div className="modal-form-group">
-                      <label>Department <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-sub-dept">Department {requiredMark}</label>
                       <select
+                        id="ac-sub-dept"
+                        className="ui-select"
                         value={subjectForm.departmentId}
                         onChange={(e) => setSubjectForm({ ...subjectForm, departmentId: e.target.value })}
                         required
                       >
-                        <option value="">-- Select Department --</option>
+                        <option value="">Select department</option>
                         {departments.map((d) => (
                           <option key={d._id} value={d._id}>{d.name} ({d.code})</option>
                         ))}
                       </select>
                     </div>
-                    <div className="modal-form-group">
-                      <label>Semester</label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-sub-sem">Semester</label>
                       <input
+                        id="ac-sub-sem"
+                        className="ui-input"
                         type="number"
                         min="1"
                         max="12"
@@ -1255,9 +1361,11 @@ function Academic() {
                         onChange={(e) => setSubjectForm({ ...subjectForm, semester: Number(e.target.value) })}
                       />
                     </div>
-                    <div className="modal-form-group">
-                      <label>Credits</label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-sub-credits">Credits</label>
                       <input
+                        id="ac-sub-credits"
+                        className="ui-input"
                         type="number"
                         min="1"
                         max="10"
@@ -1268,12 +1376,14 @@ function Academic() {
                   </div>
                 )}
 
-                {/* 5. PERIOD SLOT FORM */}
+                {/* Period slot form */}
                 {activeTab === "slots" && (
-                  <div className="modal-form-grid">
-                    <div className="modal-form-group">
-                      <label>Period Number (1-12) <span className="required-mark">*</span></label>
+                  <div className="ui-form-grid">
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-slot-num">Period number {requiredMark}</label>
                       <input
+                        id="ac-slot-num"
+                        className="ui-input"
                         type="number"
                         min="1"
                         max="12"
@@ -1281,10 +1391,13 @@ function Academic() {
                         onChange={(e) => setSlotForm({ ...slotForm, periodNumber: Number(e.target.value) })}
                         required
                       />
+                      <span className="ui-help">1 to 12.</span>
                     </div>
-                    <div className="modal-form-group">
-                      <label>Slot Label / Name <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-slot-name">Name {requiredMark}</label>
                       <input
+                        id="ac-slot-name"
+                        className="ui-input"
                         type="text"
                         placeholder="e.g. Period 1"
                         value={slotForm.name}
@@ -1292,114 +1405,130 @@ function Academic() {
                         required
                       />
                     </div>
-                    <div className="modal-form-group">
-                      <label>Start Time (HH:mm) <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-slot-start">Start time {requiredMark}</label>
                       <input
+                        id="ac-slot-start"
+                        className="ui-input"
                         type="text"
                         placeholder="09:00"
                         value={slotForm.startTime}
                         onChange={(e) => setSlotForm({ ...slotForm, startTime: e.target.value })}
                         required
                       />
+                      <span className="ui-help">24-hour format, HH:mm.</span>
                     </div>
-                    <div className="modal-form-group">
-                      <label>End Time (HH:mm) <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-slot-end">End time {requiredMark}</label>
                       <input
+                        id="ac-slot-end"
+                        className="ui-input"
                         type="text"
                         placeholder="10:00"
                         value={slotForm.endTime}
                         onChange={(e) => setSlotForm({ ...slotForm, endTime: e.target.value })}
                         required
                       />
+                      <span className="ui-help">24-hour format, HH:mm.</span>
                     </div>
-                    <div className="modal-form-group full-width">
-                      <label className="checkbox-label">
+                    <div className="ui-field academic-span-full">
+                      <label className="ui-checkbox">
                         <input
                           type="checkbox"
                           checked={slotForm.isBreak}
                           onChange={(e) => setSlotForm({ ...slotForm, isBreak: e.target.checked })}
                         />
-                        Break / Recess Slot (Not a teaching lecture)
+                        Break slot
                       </label>
+                      <span className="ui-help">Break slots are not used for lectures.</span>
                     </div>
                   </div>
                 )}
 
-                {/* 6. TEACHER ASSIGNMENT FORM */}
+                {/* Teacher assignment form */}
                 {activeTab === "assignments" && (
-                  <div className="modal-form-grid">
-                    <div className="modal-form-group">
-                      <label>Academic Session <span className="required-mark">*</span></label>
+                  <div className="ui-form-grid">
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-asg-session">Academic session {requiredMark}</label>
                       <select
+                        id="ac-asg-session"
+                        className="ui-select"
                         value={assignmentForm.academicSessionId}
                         onChange={(e) => setAssignmentForm({ ...assignmentForm, academicSessionId: e.target.value })}
                         required
                       >
-                        <option value="">-- Select Session --</option>
+                        <option value="">Select session</option>
                         {sessions.map((s) => (
                           <option key={s._id} value={s._id}>{s.name}</option>
                         ))}
                       </select>
                     </div>
-                    <div className="modal-form-group">
-                      <label>Class Section <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-asg-class">Class section {requiredMark}</label>
                       <select
+                        id="ac-asg-class"
+                        className="ui-select"
                         value={assignmentForm.classSectionId}
                         onChange={(e) => setAssignmentForm({ ...assignmentForm, classSectionId: e.target.value })}
                         required
                       >
-                        <option value="">-- Select Class --</option>
+                        <option value="">Select class</option>
                         {classSections.map((c) => (
                           <option key={c._id} value={c._id}>{c.name}</option>
                         ))}
                       </select>
                     </div>
-                    <div className="modal-form-group">
-                      <label>Subject <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-asg-subject">Subject {requiredMark}</label>
                       <select
+                        id="ac-asg-subject"
+                        className="ui-select"
                         value={assignmentForm.subjectId}
                         onChange={(e) => setAssignmentForm({ ...assignmentForm, subjectId: e.target.value })}
                         required
                       >
-                        <option value="">-- Select Subject --</option>
+                        <option value="">Select subject</option>
                         {availableAssignmentSubjects.map((sub) => (
                           <option key={sub._id} value={sub._id}>{sub.code} - {sub.name}</option>
                         ))}
                       </select>
+                      <span className="ui-help">Filtered by the selected class's department and semester.</span>
                     </div>
-                    <div className="modal-form-group">
-                      <label>Teacher <span className="required-mark">*</span></label>
+                    <div className="ui-field">
+                      <label className="ui-label" htmlFor="ac-asg-teacher">Teacher {requiredMark}</label>
                       <select
+                        id="ac-asg-teacher"
+                        className="ui-select"
                         value={assignmentForm.teacherId}
                         onChange={(e) => setAssignmentForm({ ...assignmentForm, teacherId: e.target.value })}
                         required
                       >
-                        <option value="">-- Select Faculty --</option>
+                        <option value="">Select teacher</option>
                         {teachers.map((t) => (
                           <option key={t._id} value={t._id}>{t.name} ({t.email})</option>
                         ))}
                       </select>
                     </div>
-                    <div className="modal-form-group full-width">
-                      <label className="checkbox-label">
+                    <div className="ui-field academic-span-full">
+                      <label className="ui-checkbox">
                         <input
                           type="checkbox"
                           checked={assignmentForm.isPrimary}
                           onChange={(e) => setAssignmentForm({ ...assignmentForm, isPrimary: e.target.checked })}
                         />
-                        Primary Teacher Assignment
+                        Primary teacher
                       </label>
                     </div>
                   </div>
                 )}
               </div>
 
-              <div className="modal-footer">
-                <button type="button" className="modal-cancel-btn" onClick={() => setShowModal(false)}>
+              <div className="ui-modal-footer">
+                <button type="button" className="ui-btn ui-btn-secondary" onClick={() => setShowModal(false)}>
                   Cancel
                 </button>
-                <button type="submit" className="modal-submit-btn">
-                  {modalMode === "add" ? "Save Record" : "Update Changes"}
+                <button type="submit" className="ui-btn ui-btn-primary">
+                  {modalMode === "add" ? `Create ${activeMeta.singular.toLowerCase()}` : "Save changes"}
                 </button>
               </div>
             </form>

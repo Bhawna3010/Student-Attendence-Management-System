@@ -1,5 +1,21 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import {
+  CalendarDays,
+  ChartColumn,
+  Check,
+  CircleAlert,
+  CircleCheck,
+  Clock,
+  FileText,
+  Info,
+  Lock,
+  Save,
+  UserCheck,
+  UserX,
+  Users,
+  X,
+} from "lucide-react";
 import { getAuthHeaders, API_BASE_URL } from "../../utils/api";
 import StudentSummaryModal from "../../components/StudentSummaryModal";
 import "./Attendance.css";
@@ -354,394 +370,372 @@ function Attendance() {
   const absentCount = students.filter((s) => s.status === "Absent").length;
   const excusedCount = students.filter((s) => s.status === "Excused").length;
 
+  const statusOptions = [
+    { value: "Present", label: "Present", icon: Check, tone: "present" },
+    { value: "Late", label: "Late", icon: Clock, tone: "late" },
+    { value: "Absent", label: "Absent", icon: X, tone: "absent" },
+    { value: "Excused", label: "Excused", icon: FileText, tone: "excused" },
+  ];
+
+  const summaryItems = [
+    { label: "Total", value: totalCount, icon: Users, tone: "neutral" },
+    { label: "Present", value: presentCount, icon: UserCheck, tone: "success" },
+    { label: "Late", value: lateCount, icon: Clock, tone: "warning" },
+    { label: "Absent", value: absentCount, icon: UserX, tone: "danger" },
+    { label: "Excused", value: excusedCount, icon: FileText, tone: "" },
+  ];
+
   return (
     <div className="attendance-page">
-      {/* Top Header */}
-      <div className="attendance-header">
+      {/* Page Header */}
+      <div className="ui-page-header">
         <div>
-          <Link to="/dashboard" className="attendance-back-btn">
-            ← Back to Dashboard
-          </Link>
-          <h1>Period-Wise Attendance</h1>
-          <p>Record, review, and edit lecture attendance for your academic timetable</p>
+          <h1>Attendance</h1>
+          <p>Mark and review period-wise attendance for a class.</p>
         </div>
-
-        {/* Selected Lecture Tag */}
-        <div className="lecture-status-card">
-          <span className="lecture-icon">📅</span>
-          <div>
-            <span className="lecture-label">Target Lecture</span>
-            <strong>
-              {formatDate(date)} · Period {selectedPeriodNumber}
-            </strong>
-          </div>
+        <div className="ui-page-actions">
+          <span className="ui-badge">
+            <CalendarDays size={13} />
+            {formatDate(date)} · Period {selectedPeriodNumber}
+          </span>
         </div>
       </div>
 
       {/* Notifications / Alerts */}
       {notification && (
-        <div className={`notification-banner ${notification.type}`}>
-          <span>{notification.type === "success" ? "✅" : "ℹ️"}</span>
-          <p>{notification.message}</p>
-          <button onClick={() => setNotification(null)}>✕</button>
+        <div
+          className={`ui-alert ${notification.type === "success" ? "ui-alert-success" : ""}`}
+          role="status"
+        >
+          {notification.type === "success" ? <CircleCheck size={16} /> : <Info size={16} />}
+          <div className="ui-alert-body">{notification.message}</div>
+          <button
+            type="button"
+            className="ui-alert-close"
+            aria-label="Dismiss"
+            onClick={() => setNotification(null)}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 
       {error && (
-        <div className="notification-banner error">
-          <span>⚠️</span>
-          <p>{error}</p>
-          <button onClick={() => setError(null)}>✕</button>
+        <div className="ui-alert ui-alert-danger" role="alert">
+          <CircleAlert size={16} />
+          <div className="ui-alert-body">{error}</div>
+          <button
+            type="button"
+            className="ui-alert-close"
+            aria-label="Dismiss"
+            onClick={() => setError(null)}
+          >
+            <X size={14} />
+          </button>
         </div>
       )}
 
-      {/* Filter / Selector Controls Panel */}
-      <div className="attendance-controls-card">
-        <div className="controls-header">
-          <h3>Academic Schedule Controls</h3>
+      {/* Filters */}
+      <div className="ui-card attendance-section">
+        <div className="ui-card-header">
+          <div>
+            <h3>Lecture</h3>
+            <p>Choose the class, subject and period to load the roster.</p>
+          </div>
           {isTeacher && (
-            <span className="teacher-scope-indicator">
-              🔒 Scoped to assigned subjects & classes
+            <span className="ui-badge ui-badge-primary">
+              <Lock size={12} />
+              Assigned classes only
             </span>
           )}
         </div>
 
-        <div className="controls-grid">
-          {/* 1. Academic Session */}
-          <div className="control-item">
-            <label htmlFor="session-select">Academic Session</label>
-            <select
-              id="session-select"
-              value={selectedSessionId}
-              onChange={(e) => setSelectedSessionId(e.target.value)}
-              disabled={loadingAcademic || sessions.length === 0}
-            >
-              {sessions.map((sess) => (
-                <option key={sess._id} value={sess._id}>
-                  {sess.name} {sess.isCurrent ? "(Current)" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* 2. Class Section */}
-          <div className="control-item">
-            <label htmlFor="class-select">Class Section</label>
-            <select
-              id="class-select"
-              value={selectedClassId}
-              onChange={(e) => setSelectedClassId(e.target.value)}
-              disabled={loadingAcademic || classSections.length === 0}
-            >
-              {classSections.length === 0 ? (
-                <option value="">No classes available</option>
-              ) : (
-                classSections.map((cls) => (
-                  <option key={cls._id} value={cls._id}>
-                    {cls.name}
+        <div className="ui-card-body">
+          <div className="attendance-filters">
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="session-select">Session</label>
+              <select
+                id="session-select"
+                className="ui-select"
+                value={selectedSessionId}
+                onChange={(e) => setSelectedSessionId(e.target.value)}
+                disabled={loadingAcademic || sessions.length === 0}
+              >
+                {sessions.map((sess) => (
+                  <option key={sess._id} value={sess._id}>
+                    {sess.name} {sess.isCurrent ? "(Current)" : ""}
                   </option>
-                ))
-              )}
-            </select>
-          </div>
+                ))}
+              </select>
+            </div>
 
-          {/* 3. Subject */}
-          <div className="control-item">
-            <label htmlFor="subject-select">Subject</label>
-            <select
-              id="subject-select"
-              value={effectiveSubjectId}
-              onChange={(e) => setSelectedSubjectId(e.target.value)}
-              disabled={loadingAcademic || availableSubjects.length === 0}
-            >
-              {availableSubjects.length === 0 ? (
-                <option value="">No subjects assigned</option>
-              ) : (
-                availableSubjects.map((sub) => (
-                  <option key={sub._id} value={sub._id}>
-                    {sub.code} - {sub.name} ({sub.type || "Theory"})
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="class-select">Class</label>
+              <select
+                id="class-select"
+                className="ui-select"
+                value={selectedClassId}
+                onChange={(e) => setSelectedClassId(e.target.value)}
+                disabled={loadingAcademic || classSections.length === 0}
+              >
+                {classSections.length === 0 ? (
+                  <option value="">No classes available</option>
+                ) : (
+                  classSections.map((cls) => (
+                    <option key={cls._id} value={cls._id}>
+                      {cls.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="subject-select">Subject</label>
+              <select
+                id="subject-select"
+                className="ui-select"
+                value={effectiveSubjectId}
+                onChange={(e) => setSelectedSubjectId(e.target.value)}
+                disabled={loadingAcademic || availableSubjects.length === 0}
+              >
+                {availableSubjects.length === 0 ? (
+                  <option value="">No subjects assigned</option>
+                ) : (
+                  availableSubjects.map((sub) => (
+                    <option key={sub._id} value={sub._id}>
+                      {sub.code} - {sub.name} ({sub.type || "Theory"})
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="date-input">Date</label>
+              <input
+                id="date-input"
+                type="date"
+                className="ui-input"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+
+            <div className="ui-field">
+              <label className="ui-label" htmlFor="period-select">Period</label>
+              <select
+                id="period-select"
+                className="ui-select"
+                value={selectedPeriodNumber}
+                onChange={(e) => setSelectedPeriodNumber(Number(e.target.value))}
+                disabled={loadingAcademic || periodSlots.length === 0}
+              >
+                {periodSlots.map((slot) => (
+                  <option key={slot._id} value={slot.periodNumber}>
+                    Period {slot.periodNumber} ({slot.startTime} - {slot.endTime})
+                    {slot.isBreak ? " [Break]" : ""}
                   </option>
-                ))
-              )}
-            </select>
-          </div>
-
-          {/* 4. Date */}
-          <div className="control-item">
-            <label htmlFor="date-input">Lecture Date</label>
-            <input
-              id="date-input"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          </div>
-
-          {/* 5. Period Slot */}
-          <div className="control-item">
-            <label htmlFor="period-select">Period Slot</label>
-            <select
-              id="period-select"
-              value={selectedPeriodNumber}
-              onChange={(e) => setSelectedPeriodNumber(Number(e.target.value))}
-              disabled={loadingAcademic || periodSlots.length === 0}
-            >
-              {periodSlots.map((slot) => (
-                <option key={slot._id} value={slot.periodNumber}>
-                  Period {slot.periodNumber} ({slot.startTime} - {slot.endTime})
-                  {slot.isBreak ? " [Break]" : ""}
-                </option>
-              ))}
-            </select>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Quick Statistics Row */}
-      <div className="attendance-stats-row">
-        <div className="stat-card total">
-          <span className="stat-icon">👨‍🎓</span>
-          <div>
-            <span className="stat-label">Total Enrolled</span>
-            <h2>{totalCount}</h2>
-          </div>
-        </div>
-
-        <div className="stat-card present">
-          <span className="stat-icon">✅</span>
-          <div>
-            <span className="stat-label">Present</span>
-            <h2>{presentCount}</h2>
-          </div>
-        </div>
-
-        <div className="stat-card late">
-          <span className="stat-icon">⏱</span>
-          <div>
-            <span className="stat-label">Late</span>
-            <h2>{lateCount}</h2>
-          </div>
-        </div>
-
-        <div className="stat-card absent">
-          <span className="stat-icon">❌</span>
-          <div>
-            <span className="stat-label">Absent</span>
-            <h2>{absentCount}</h2>
-          </div>
-        </div>
-
-        <div className="stat-card excused">
-          <span className="stat-icon">📝</span>
-          <div>
-            <span className="stat-label">Excused</span>
-            <h2>{excusedCount}</h2>
-          </div>
-        </div>
+      {/* Summary */}
+      <div className="attendance-summary attendance-section">
+        {summaryItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div key={item.label} className="ui-stat attendance-stat">
+              <div className="ui-stat-top">
+                <span className="ui-stat-label">{item.label}</span>
+                <span className={`ui-stat-icon ${item.tone}`}>
+                  <Icon size={16} />
+                </span>
+              </div>
+              <div className="ui-stat-value">{item.value}</div>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Attendance Roster Table Card */}
-      <div className="attendance-card">
-        <div className="attendance-card-header">
-          <div className="roster-meta-info">
-            <h2>Lecture Student Roster</h2>
-            <div className="lecture-tags">
-              {lectureMeta && (
-                <>
-                  <span className="meta-tag">
-                    {lectureMeta.markedCount > 0
-                      ? `✅ Marked (${lectureMeta.markedCount} recorded)`
-                      : "📝 New Lecture (Not saved yet)"}
+      {/* Roster */}
+      <div className="ui-card attendance-roster">
+        <div className="ui-card-header attendance-roster-header">
+          <div className="attendance-roster-title">
+            <h3>Roster</h3>
+            {lectureMeta && (
+              <div className="attendance-roster-meta">
+                {lectureMeta.markedCount > 0 ? (
+                  <span className="ui-badge ui-badge-success">
+                    <CircleCheck size={12} />
+                    Saved · {lectureMeta.markedCount} recorded
                   </span>
-                  <span className="meta-tag">
-                    {lectureMeta.classSection?.name || "Class"}
-                  </span>
-                  <span className="meta-tag">
-                    {lectureMeta.subject?.code} - {lectureMeta.subject?.name}
-                  </span>
-                </>
-              )}
-            </div>
+                ) : (
+                  <span className="ui-badge ui-badge-warning">Not saved yet</span>
+                )}
+                <span className="ui-badge">{lectureMeta.classSection?.name || "Class"}</span>
+                <span className="ui-badge">
+                  {lectureMeta.subject?.code} - {lectureMeta.subject?.name}
+                </span>
+              </div>
+            )}
           </div>
 
-          {/* Action Buttons: Bulk actions & Save */}
-          <div className="roster-actions-group">
-            <div className="bulk-buttons">
-              <button
-                type="button"
-                className="bulk-btn present"
-                title="Mark all students Present"
-                onClick={() => handleBulkAction("Present")}
-                disabled={students.length === 0 || saving}
-              >
-                All Present
-              </button>
-              <button
-                type="button"
-                className="bulk-btn absent"
-                title="Mark all students Absent"
-                onClick={() => handleBulkAction("Absent")}
-                disabled={students.length === 0 || saving}
-              >
-                All Absent
-              </button>
-              <button
-                type="button"
-                className="bulk-btn late"
-                title="Mark all students Late"
-                onClick={() => handleBulkAction("Late")}
-                disabled={students.length === 0 || saving}
-              >
-                All Late
-              </button>
-            </div>
-
+          <div className="attendance-roster-actions">
             <button
               type="button"
-              className="save-attendance-btn"
+              className="ui-btn ui-btn-secondary ui-btn-sm"
+              title="Mark all students Present"
+              onClick={() => handleBulkAction("Present")}
+              disabled={students.length === 0 || saving}
+            >
+              All present
+            </button>
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary ui-btn-sm"
+              title="Mark all students Absent"
+              onClick={() => handleBulkAction("Absent")}
+              disabled={students.length === 0 || saving}
+            >
+              All absent
+            </button>
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary ui-btn-sm"
+              title="Mark all students Late"
+              onClick={() => handleBulkAction("Late")}
+              disabled={students.length === 0 || saving}
+            >
+              All late
+            </button>
+            <button
+              type="button"
+              className="ui-btn ui-btn-primary ui-btn-sm"
               onClick={handleSaveAttendance}
               disabled={saving || students.length === 0 || loadingRoster}
             >
-              {saving ? "Processing Bulk Save..." : "💾 Save Attendance"}
+              {saving ? <span className="ui-spinner attendance-btn-spinner" /> : <Save size={14} />}
+              {saving ? "Saving..." : "Save attendance"}
             </button>
           </div>
         </div>
 
-        {/* Table Content */}
-        <div className="attendance-table-container">
-          {loadingRoster ? (
-            <div className="table-loading-spinner">
-              <div className="spinner"></div>
-              <p>Fetching period roster from server...</p>
-            </div>
-          ) : (
-            <table>
+        {loadingRoster ? (
+          <div className="ui-loading">
+            <span className="ui-spinner" />
+            Loading roster...
+          </div>
+        ) : students.length === 0 ? (
+          <div className="ui-empty">
+            <span className="ui-empty-icon">
+              <Users size={20} />
+            </span>
+            <h3>No students in this class</h3>
+            <p>Check student enrollment in Student Management.</p>
+          </div>
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table attendance-table">
               <thead>
                 <tr>
-                  <th style={{ width: "40px" }}>#</th>
-                  <th>Student Name</th>
-                  <th>Roll No</th>
-                  <th>Email Address</th>
-                  <th style={{ minWidth: "320px" }}>Attendance Status</th>
-                  <th>Remarks / Notes</th>
-                  <th style={{ width: "90px" }}>Analytics</th>
+                  <th className="attendance-col-index">#</th>
+                  <th>Student</th>
+                  <th>Status</th>
+                  <th>Remarks</th>
+                  <th className="attendance-col-action" aria-label="Actions"></th>
                 </tr>
               </thead>
 
               <tbody>
-                {students.length > 0 ? (
-                  students.map((student, index) => (
-                    <tr key={student.studentId}>
-                      <td>{index + 1}</td>
+                {students.map((student, index) => (
+                  <tr key={student.studentId}>
+                    <td className="attendance-col-index ui-muted">{index + 1}</td>
 
-                      <td>
-                        <div className="attendance-student">
-                          <div className="attendance-avatar">
-                            {student.name ? student.name.charAt(0) : "S"}
-                          </div>
-                          <div>
-                            <strong>{student.name}</strong>
+                    <td className="attendance-col-student">
+                      <div className="ui-cell-user">
+                        <span className="ui-avatar">
+                          {student.name ? student.name.charAt(0) : "S"}
+                        </span>
+                        <div className="attendance-student-text">
+                          <div className="attendance-student-name">
+                            <span className="ui-cell-primary">{student.name}</span>
                             {student.isMarked && (
-                              <span className="saved-indicator" title="Existing record in database">
+                              <span
+                                className="ui-badge ui-badge-success attendance-saved"
+                                title="Existing record in database"
+                              >
                                 Saved
                               </span>
                             )}
                           </div>
+                          <div className="ui-cell-sub">
+                            <span className="ui-mono">{student.rollNo}</span>
+                            {student.email && (
+                              <span className="attendance-email"> · {student.email}</span>
+                            )}
+                          </div>
                         </div>
-                      </td>
-
-                      <td>
-                        <span className="roll-pill">{student.rollNo}</span>
-                      </td>
-
-                      <td>
-                        <span className="student-email-cell">{student.email}</span>
-                      </td>
-
-                      <td>
-                        {/* 4 Status Segmented Buttons */}
-                        <div className="status-button-group">
-                          <button
-                            type="button"
-                            className={`status-btn btn-present ${
-                              student.status === "Present" ? "active" : ""
-                            }`}
-                            onClick={() => handleStatusChange(student.studentId, "Present")}
-                          >
-                            ✓ Present
-                          </button>
-
-                          <button
-                            type="button"
-                            className={`status-btn btn-late ${
-                              student.status === "Late" ? "active" : ""
-                            }`}
-                            onClick={() => handleStatusChange(student.studentId, "Late")}
-                          >
-                            ⏱ Late
-                          </button>
-
-                          <button
-                            type="button"
-                            className={`status-btn btn-absent ${
-                              student.status === "Absent" ? "active" : ""
-                            }`}
-                            onClick={() => handleStatusChange(student.studentId, "Absent")}
-                          >
-                            ✕ Absent
-                          </button>
-
-                          <button
-                            type="button"
-                            className={`status-btn btn-excused ${
-                              student.status === "Excused" ? "active" : ""
-                            }`}
-                            onClick={() => handleStatusChange(student.studentId, "Excused")}
-                          >
-                            📝 Excused
-                          </button>
-                        </div>
-                      </td>
-
-                      <td>
-                        <input
-                          type="text"
-                          className="remarks-input"
-                          placeholder="Add note..."
-                          value={student.remarks || ""}
-                          onChange={(e) =>
-                            handleRemarksChange(student.studentId, e.target.value)
-                          }
-                        />
-                      </td>
-
-                      <td>
-                        <button
-                          type="button"
-                          className="roster-summary-btn"
-                          title="View 75% attendance details"
-                          onClick={() => setSummaryStudentId(student.studentId)}
-                        >
-                          📊 Stats
-                        </button>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="7" className="empty-roster-msg">
-                      <div className="empty-state-box">
-                        <span className="empty-icon">📂</span>
-                        <p>No students enrolled in this class section.</p>
-                        <small>Verify student enrollment in Student Management.</small>
                       </div>
                     </td>
+
+                    <td className="attendance-col-status">
+                      <div
+                        className="attendance-status"
+                        role="radiogroup"
+                        aria-label={`Status for ${student.name}`}
+                      >
+                        {statusOptions.map((opt) => {
+                          const Icon = opt.icon;
+                          const active = student.status === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              role="radio"
+                              aria-checked={active}
+                              className={`attendance-status-btn ${opt.tone} ${active ? "active" : ""}`}
+                              onClick={() => handleStatusChange(student.studentId, opt.value)}
+                            >
+                              <Icon size={14} />
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </td>
+
+                    <td className="attendance-col-remarks">
+                      <input
+                        type="text"
+                        className="ui-input attendance-remarks"
+                        placeholder="Add note"
+                        aria-label={`Remarks for ${student.name}`}
+                        value={student.remarks || ""}
+                        onChange={(e) => handleRemarksChange(student.studentId, e.target.value)}
+                      />
+                    </td>
+
+                    <td className="attendance-col-action">
+                      <button
+                        type="button"
+                        className="ui-btn ui-btn-ghost ui-btn-sm"
+                        title="View attendance summary"
+                        onClick={() => setSummaryStudentId(student.studentId)}
+                      >
+                        <ChartColumn size={14} />
+                        Stats
+                      </button>
+                    </td>
                   </tr>
-                )}
+                ))}
               </tbody>
             </table>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Student Attendance Summary Modal */}

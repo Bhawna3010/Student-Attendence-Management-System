@@ -1,7 +1,24 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
+import {
+  Users as UsersIcon,
+  ShieldCheck,
+  GraduationCap,
+  Clock,
+  Search,
+  X,
+  Check,
+  CheckCircle2,
+  AlertCircle,
+} from "lucide-react";
 import { getAuthHeaders, API_BASE_URL } from "../../utils/api";
 import "./Users.css";
+
+const ROLE_BADGE = {
+  admin: "ui-badge-primary",
+  teacher: "ui-badge-success",
+  student: "ui-badge-info",
+};
 
 function Users() {
   const navigate = useNavigate();
@@ -170,332 +187,294 @@ function Users() {
     });
   }, [users, searchQuery, filterRole]);
 
-  const adminName = currentUser?.name || "Campus Administrator";
-  const avatarLetter = adminName.charAt(0).toUpperCase();
+  const tabs = [
+    { key: "all", label: "All", count: totalUsers },
+    { key: "pending", label: "Pending", count: pendingCount },
+    { key: "teacher", label: "Teachers", count: teacherCount },
+    { key: "student", label: "Students", count: studentCount },
+    { key: "admin", label: "Admins", count: adminCount },
+  ];
 
   return (
-    <div className="dashboard users-page-layout">
-      {/* Admin Sidebar */}
-      <aside className="sidebar">
-        <h2 className="logo">📚 Attendify</h2>
+    <div className="users-page">
+      <header className="ui-page-header">
+        <div>
+          <h1>Users &amp; Access</h1>
+          <p>Manage accounts, roles and teacher approvals.</p>
+        </div>
+      </header>
 
-        <nav>
-          <Link to="/dashboard">🏠 Dashboard</Link>
-          <Link to="/students">👨‍🎓 Students</Link>
-          <Link to="/attendance">📋 Attendance</Link>
-          <Link to="/reports">📊 Reports</Link>
-          <Link to="/users" className="active">👥 Manage Users</Link>
-        </nav>
-
-        <button className="logout-btn" onClick={handleLogout}>
-          🚪 Logout
-        </button>
-      </aside>
-
-      {/* Main Content Area */}
-      <main className="main-content">
-        {/* Topbar */}
-        <header className="topbar">
-          <div>
-            <h1>👥 User Management</h1>
-            <p>Institution Directory & Faculty Account Authorization</p>
-          </div>
-
-          <div className="topbar-right">
-            <Link to="/dashboard" className="users-back-dashboard-btn">
-              ← Dashboard
-            </Link>
-            <div className="profile">
-              <div className="profile-avatar">{avatarLetter}</div>
-              <div>
-                <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                  <strong>{adminName}</strong>
-                  <span className="role-badge role-admin">Admin</span>
-                </div>
-                <small style={{ color: "#64748b" }}>{currentUser?.email}</small>
-              </div>
-            </div>
-          </div>
-        </header>
-
-        {/* Success Alert Banner */}
-        {successMessage && (
-          <div className="users-alert users-alert-success">
-            <span>✓ {successMessage}</span>
-            <button
-              className="users-alert-close"
-              onClick={() => setSuccessMessage(null)}
-              aria-label="Close"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* Error Alert Banner */}
-        {error && (
-          <div className="users-alert users-alert-danger">
-            <span>⚠️ {error}</span>
-            <button
-              className="users-alert-close"
-              onClick={() => setError(null)}
-              aria-label="Close"
-            >
-              ✕
-            </button>
-          </div>
-        )}
-
-        {/* Pending Teacher Attention Banner */}
-        {pendingCount > 0 && (
-          <div className="users-pending-banner">
-            <div className="users-pending-banner-content">
-              <span className="users-pending-icon">⏳</span>
-              <div>
-                <strong>Action Required:</strong> {pendingCount} teacher{" "}
-                {pendingCount === 1 ? "account is" : "accounts are"} awaiting administrator
-                approval before gaining faculty access.
-              </div>
-            </div>
-            {filterRole !== "pending" && (
-              <button
-                className="users-pending-filter-btn"
-                onClick={() => setFilterRole("pending")}
-              >
-                Review Pending ({pendingCount})
-              </button>
-            )}
-          </div>
-        )}
-
-        {/* User Stats Grid */}
-        <section className="users-stats-grid">
-          <div className="users-stat-card">
-            <div className="users-stat-icon users-stat-icon-total">👥</div>
-            <div>
-              <span className="users-stat-label">Total Users</span>
-              <h3 className="users-stat-value">{totalUsers}</h3>
-            </div>
-          </div>
-
-          <div className="users-stat-card">
-            <div className="users-stat-icon users-stat-icon-admin">🛡️</div>
-            <div>
-              <span className="users-stat-label">Administrators</span>
-              <h3 className="users-stat-value">{adminCount}</h3>
-            </div>
-          </div>
-
-          <div className="users-stat-card">
-            <div className="users-stat-icon users-stat-icon-teacher">👨‍🏫</div>
-            <div>
-              <span className="users-stat-label">Faculty (Teachers)</span>
-              <h3 className="users-stat-value">{teacherCount}</h3>
-            </div>
-          </div>
-
-          <div
-            className={`users-stat-card ${
-              pendingCount > 0 ? "users-stat-card-attention" : ""
-            }`}
+      {successMessage && (
+        <div className="ui-alert ui-alert-success" role="status">
+          <CheckCircle2 size={16} />
+          <div className="ui-alert-body">{successMessage}</div>
+          <button
+            type="button"
+            className="ui-alert-close"
+            onClick={() => setSuccessMessage(null)}
+            aria-label="Dismiss"
           >
-            <div className="users-stat-icon users-stat-icon-pending">⏳</div>
-            <div>
-              <span className="users-stat-label">Pending Approval</span>
-              <h3 className="users-stat-value">{pendingCount}</h3>
-            </div>
-          </div>
-        </section>
+            <X size={14} />
+          </button>
+        </div>
+      )}
 
-        {/* Controls Toolbar: Search & Role Filters */}
-        <div className="users-toolbar">
-          <div className="users-search-box">
-            <span className="users-search-icon">🔍</span>
+      {error && (
+        <div className="ui-alert ui-alert-danger" role="alert">
+          <AlertCircle size={16} />
+          <div className="ui-alert-body">{error}</div>
+          <button
+            type="button"
+            className="ui-alert-close"
+            onClick={() => setError(null)}
+            aria-label="Dismiss"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {pendingCount > 0 && (
+        <div className="ui-alert ui-alert-warning users-pending-alert">
+          <Clock size={16} />
+          <div className="ui-alert-body">
+            <strong>
+              {pendingCount} teacher {pendingCount === 1 ? "account" : "accounts"} awaiting
+              approval.
+            </strong>{" "}
+            Approved teachers get access to classes and attendance.
+          </div>
+          {filterRole !== "pending" && (
+            <button
+              type="button"
+              className="ui-btn ui-btn-secondary ui-btn-sm"
+              onClick={() => setFilterRole("pending")}
+            >
+              Review
+            </button>
+          )}
+        </div>
+      )}
+
+      <section className="ui-stat-grid users-stats">
+        <div className="ui-stat">
+          <div className="ui-stat-top">
+            <span className="ui-stat-label">Total users</span>
+            <span className="ui-stat-icon">
+              <UsersIcon size={17} />
+            </span>
+          </div>
+          <div className="ui-stat-value">{totalUsers}</div>
+        </div>
+
+        <div className="ui-stat">
+          <div className="ui-stat-top">
+            <span className="ui-stat-label">Administrators</span>
+            <span className="ui-stat-icon neutral">
+              <ShieldCheck size={17} />
+            </span>
+          </div>
+          <div className="ui-stat-value">{adminCount}</div>
+        </div>
+
+        <div className="ui-stat">
+          <div className="ui-stat-top">
+            <span className="ui-stat-label">Teachers</span>
+            <span className="ui-stat-icon success">
+              <GraduationCap size={17} />
+            </span>
+          </div>
+          <div className="ui-stat-value">{teacherCount}</div>
+        </div>
+
+        <div className="ui-stat">
+          <div className="ui-stat-top">
+            <span className="ui-stat-label">Pending approval</span>
+            <span className={`ui-stat-icon ${pendingCount > 0 ? "warning" : "neutral"}`}>
+              <Clock size={17} />
+            </span>
+          </div>
+          <div className="ui-stat-value">{pendingCount}</div>
+        </div>
+      </section>
+
+      <div className="ui-card">
+        <div className="ui-card-header">
+          <div>
+            <h2>User directory</h2>
+            <p>
+              Showing {filteredUsers.length} of {totalUsers} users
+            </p>
+          </div>
+        </div>
+
+        <div className="users-controls">
+          <div className="ui-tabs users-tabs" role="tablist">
+            {tabs.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-selected={filterRole === t.key}
+                className={`ui-tab ${filterRole === t.key ? "active" : ""}`}
+                onClick={() => setFilterRole(t.key)}
+              >
+                {t.label}
+                <span
+                  className={`ui-badge ${
+                    t.key === "pending" && t.count > 0 ? "ui-badge-warning" : ""
+                  }`}
+                >
+                  {t.count}
+                </span>
+              </button>
+            ))}
+          </div>
+
+          <div className="ui-search users-search">
+            <Search size={15} />
             <input
               type="text"
-              placeholder="Search by name or email..."
+              placeholder="Search name or email"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="users-search-input"
+              className="ui-input"
+              aria-label="Search users"
             />
             {searchQuery && (
               <button
+                type="button"
                 className="users-search-clear"
                 onClick={() => setSearchQuery("")}
                 aria-label="Clear search"
               >
-                ✕
+                <X size={14} />
               </button>
             )}
           </div>
-
-          <div className="users-filter-tabs">
-            <button
-              className={`users-tab-btn ${filterRole === "all" ? "active" : ""}`}
-              onClick={() => setFilterRole("all")}
-            >
-              All ({totalUsers})
-            </button>
-            <button
-              className={`users-tab-btn ${filterRole === "pending" ? "active" : ""}`}
-              onClick={() => setFilterRole("pending")}
-            >
-              Pending ({pendingCount})
-            </button>
-            <button
-              className={`users-tab-btn ${filterRole === "teacher" ? "active" : ""}`}
-              onClick={() => setFilterRole("teacher")}
-            >
-              Teachers ({teacherCount})
-            </button>
-            <button
-              className={`users-tab-btn ${filterRole === "student" ? "active" : ""}`}
-              onClick={() => setFilterRole("student")}
-            >
-              Students ({studentCount})
-            </button>
-            <button
-              className={`users-tab-btn ${filterRole === "admin" ? "active" : ""}`}
-              onClick={() => setFilterRole("admin")}
-            >
-              Admins ({adminCount})
-            </button>
-          </div>
         </div>
 
-        {/* Users Roster Table */}
-        <div className="users-table-card">
-          <div className="users-card-header">
-            <h3>Institutional User Directory</h3>
-            <span className="users-count-tag">
-              Showing {filteredUsers.length} of {totalUsers} Users
+        {loading ? (
+          <div className="ui-loading">
+            <span className="ui-spinner" />
+            Loading users...
+          </div>
+        ) : filteredUsers.length === 0 ? (
+          <div className="ui-empty">
+            <span className="ui-empty-icon">
+              <Search size={20} />
             </span>
+            <h3>No users found</h3>
+            <p>
+              {searchQuery
+                ? `No users match "${searchQuery}".`
+                : "There are no users in this category."}
+            </p>
+            {(searchQuery || filterRole !== "all") && (
+              <button
+                type="button"
+                className="ui-btn ui-btn-secondary ui-btn-sm"
+                onClick={() => {
+                  setSearchQuery("");
+                  setFilterRole("all");
+                }}
+              >
+                Reset filters
+              </button>
+            )}
           </div>
+        ) : (
+          <div className="ui-table-wrap">
+            <table className="ui-table users-table">
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th className="users-col-actions">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredUsers.map((u) => {
+                  const userId = u._id || u.id;
+                  const isPendingTeacher =
+                    u.role === "teacher" && u.isApproved === false;
+                  const isCurrentlyApproving = approvingId === userId;
+                  const firstLetter = (u.name || "U").charAt(0).toUpperCase();
 
-          {loading ? (
-            <div className="users-loading-state">
-              <div className="users-spinner"></div>
-              <p>Loading users directory...</p>
-            </div>
-          ) : filteredUsers.length === 0 ? (
-            <div className="users-empty-state">
-              <span className="users-empty-icon">🔍</span>
-              <h4>No users found</h4>
-              <p>
-                {searchQuery
-                  ? `No user matched your search "${searchQuery}".`
-                  : "No users exist in the selected category."}
-              </p>
-              {(searchQuery || filterRole !== "all") && (
-                <button
-                  className="users-reset-btn"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setFilterRole("all");
-                  }}
-                >
-                  Reset Filters
-                </button>
-              )}
-            </div>
-          ) : (
-            <div className="users-table-wrapper">
-              <table className="users-table">
-                <thead>
-                  <tr>
-                    <th>User</th>
-                    <th>Email Address</th>
-                    <th>Assigned Role</th>
-                    <th>Approval Status</th>
-                    <th style={{ textAlign: "right" }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredUsers.map((u) => {
-                    const userId = u._id || u.id;
-                    const isPendingTeacher =
-                      u.role === "teacher" && u.isApproved === false;
-                    const isCurrentlyApproving = approvingId === userId;
-                    const firstLetter = (u.name || "U").charAt(0).toUpperCase();
-
-                    return (
-                      <tr
-                        key={userId}
-                        className={isPendingTeacher ? "users-row-pending" : ""}
-                      >
-                        <td>
-                          <div className="users-user-cell">
-                            <div className="users-avatar">{firstLetter}</div>
-                            <div>
-                              <div className="users-name">{u.name}</div>
-                              {u._id === currentUser?.userId && (
-                                <span className="users-you-tag">You</span>
-                              )}
-                            </div>
+                  return (
+                    <tr key={userId}>
+                      <td>
+                        <div className="ui-cell-user">
+                          <span className="ui-avatar">{firstLetter}</span>
+                          <div className="users-name-wrap">
+                            <span className="ui-cell-primary">{u.name}</span>
+                            {u._id === currentUser?.userId && (
+                              <span className="ui-badge users-you">You</span>
+                            )}
                           </div>
-                        </td>
+                        </div>
+                      </td>
 
-                        <td className="users-email-cell">{u.email}</td>
+                      <td className="ui-muted">{u.email}</td>
 
-                        <td>
-                          <span
-                            className={`role-badge ${
-                              u.role === "admin"
-                                ? "role-admin"
-                                : u.role === "teacher"
-                                ? "role-teacher"
-                                : "role-student"
-                            }`}
-                          >
-                            {u.role}
+                      <td>
+                        <span
+                          className={`ui-badge users-role ${
+                            ROLE_BADGE[u.role] || "ui-badge-info"
+                          }`}
+                        >
+                          {u.role}
+                        </span>
+                      </td>
+
+                      <td>
+                        {isPendingTeacher ? (
+                          <span className="ui-badge ui-badge-warning">
+                            <span className="ui-dot" />
+                            Pending
                           </span>
-                        </td>
+                        ) : (
+                          <span className="ui-badge ui-badge-success">
+                            <span className="ui-dot" />
+                            Approved
+                          </span>
+                        )}
+                      </td>
 
-                        <td>
-                          {isPendingTeacher ? (
-                            <span className="users-status-badge status-pending">
-                              <span className="status-dot dot-pending"></span>
-                              Pending Approval
-                            </span>
-                          ) : (
-                            <span className="users-status-badge status-approved">
-                              <span className="status-dot dot-approved"></span>
-                              Approved
-                            </span>
-                          )}
-                        </td>
-
-                        <td style={{ textAlign: "right" }}>
-                          {isPendingTeacher ? (
-                            <button
-                              className="users-approve-btn"
-                              disabled={isCurrentlyApproving}
-                              onClick={() => handleApproveTeacher(userId, u.name)}
-                            >
-                              {isCurrentlyApproving ? (
-                                <>
-                                  <span className="btn-spinner"></span>
-                                  Approving...
-                                </>
-                              ) : (
-                                "✓ Approve Teacher"
-                              )}
-                            </button>
-                          ) : (
-                            <span className="users-approved-text">
-                              ✓ Active
-                            </span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </main>
+                      <td className="users-col-actions">
+                        {isPendingTeacher ? (
+                          <button
+                            type="button"
+                            className="ui-btn ui-btn-success ui-btn-sm"
+                            disabled={isCurrentlyApproving}
+                            onClick={() => handleApproveTeacher(userId, u.name)}
+                          >
+                            {isCurrentlyApproving ? (
+                              <>
+                                <span className="ui-spinner users-btn-spinner" />
+                                Approving...
+                              </>
+                            ) : (
+                              <>
+                                <Check size={14} />
+                                Approve
+                              </>
+                            )}
+                          </button>
+                        ) : (
+                          <span className="ui-muted users-no-action">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
