@@ -6,8 +6,51 @@ const ClassSection = require("../models/ClassSection");
 const Subject = require("../models/Subject");
 const PeriodSlot = require("../models/PeriodSlot");
 const TeacherAssignment = require("../models/TeacherAssignment");
+const { findActiveSubstitution } = require("../utils/substitution");
 const TimetableSlot = require("../models/TimetableSlot");
 const { recordAuditEvent, runInTransaction } = require("../utils/auditLogger");
+// Parent portal / leave management integration (additive)
+const LeaveRequest = require("../models/LeaveRequest");
+const User = require("../models/User");
+const { notifyUsers } = require("../utils/notify");
+
+/**
+ * Parent absence alerts (additive, best-effort): one notification per parent
+ * per Absent record. Never throws — it must not affect the attendance save.
+ */
+async function notifyParentsOfAbsences({ records, subject, periodNumber, date, subjectId }) {
+  try {
+    const absentIds = [
+      ...new Set((records || []).filter((r) => r && r.status === "Absent").map((r) => String(r.studentId))),
+    ];
+    if (absentIds.length === 0) return;
+    const parents = await User.find({ role: "parent", linkedStudentIds: { $in: absentIds } })
+      .select("_id linkedStudentIds")
+      .lean();
+    if (parents.length === 0) return;
+    const students = await Student.find({ _id: { $in: absentIds } }).select("name").lean();
+    const nameById = new Map(students.map((s) => [String(s._id), s.name]));
+    const subjectLabel = subject?.name || subject?.code || "Lecture";
+
+    for (const sid of absentIds) {
+      const parentIds = parents
+        .filter((p) => (p.linkedStudentIds || []).some((id) => String(id) === sid))
+        .map((p) => p._id);
+      if (parentIds.length === 0) continue;
+      await notifyUsers(parentIds, {
+        type: "ABSENCE_ALERT",
+        title: `Absent: ${nameById.get(sid) || "your child"}`,
+        message: `${subjectLabel} · Period ${periodNumber} on ${date}`,
+        link: "/dashboard",
+        severity: "warning",
+        email: true,
+        dedupeKey: `absence:${sid}:${date}:${subjectId}:${periodNumber}`,
+      });
+    }
+  } catch (err) {
+    console.error("[attendance] parent absence alert failed:", err.message);
+  }
+}
 
 const {
   isValidObjectId,
@@ -175,7 +218,18 @@ exports.saveBulkPeriodAttendance = async (req, res) => {
     }
 
     // 3. Verify Server-Side Teacher Assignment (IDOR Prevention)
-    if (req.user?.role === "teacher") {
+    // A teacher covering this exact lecture as an approved substitute is also allowed.
+    const activeSubstitution =
+      req.user?.role === "teacher"
+        ? await findActiveSubstitution({
+            teacherId: req.user.userId,
+            classSectionId,
+            subjectId,
+            date,
+            periodNumber: numericPeriod,
+          })
+        : null;
+    if (req.user?.role === "teacher" && !activeSubstitution) {
       const teacherUserId = req.user.userId;
       const assignment = await TeacherAssignment.findOne({
         teacherId: teacherUserId,
@@ -224,6 +278,7 @@ exports.saveBulkPeriodAttendance = async (req, res) => {
 
         if (
           req.user?.role === "teacher" &&
+          !activeSubstitution &&
           scheduledSlot.teacherId.toString() !== req.user.userId.toString()
         ) {
           return res.status(403).json({
@@ -363,6 +418,19 @@ exports.saveBulkPeriodAttendance = async (req, res) => {
       });
     });
 
+    // Parent absence alerts: fire-and-forget after the committed save (never blocks or fails it)
+    try {
+      notifyParentsOfAbsences({
+        records: recordsToProcess,
+        subject,
+        periodNumber: numericPeriod,
+        date,
+        subjectId,
+      }).catch(() => {});
+    } catch (alertErr) {
+      console.error("[attendance] could not schedule parent alerts:", alertErr.message);
+    }
+
     res.status(200).json({
       message: "Bulk period attendance processed successfully.",
       totalStudents: records.length,
@@ -414,8 +482,18 @@ exports.getPeriodRoster = async (req, res) => {
       return res.status(400).json({ message: "periodNumber must be a positive integer." });
     }
 
-    // Teacher Scoping Rule:
-    if (req.user?.role === "teacher") {
+    // Teacher Scoping Rule (substitutes covering this lecture are allowed):
+    const rosterSubstitution =
+      req.user?.role === "teacher"
+        ? await findActiveSubstitution({
+            teacherId: req.user.userId,
+            classSectionId,
+            subjectId,
+            date,
+            periodNumber: numericPeriod,
+          })
+        : null;
+    if (req.user?.role === "teacher" && !rosterSubstitution) {
       const teacherUserId = req.user.userId;
       const assignment = await TeacherAssignment.findOne({
         teacherId: teacherUserId,
@@ -486,6 +564,29 @@ exports.getPeriodRoster = async (req, res) => {
         isMarked: Boolean(att),
       };
     });
+
+    // Leave integration (additive): flag students covered by an Approved leave on this date
+    try {
+      const leaves = await LeaveRequest.find({
+        studentId: { $in: students.map((s) => s._id) },
+        status: "Approved",
+        fromDate: { $lte: date },
+        toDate: { $gte: date },
+      })
+        .select("studentId type fromDate toDate")
+        .lean();
+      const leaveByStudent = new Map(leaves.map((l) => [String(l.studentId), l]));
+      roster.forEach((entry) => {
+        const l = leaveByStudent.get(String(entry.studentId));
+        entry.onLeave = Boolean(l);
+        if (l) entry.leave = { id: l._id, type: l.type, fromDate: l.fromDate, toDate: l.toDate };
+      });
+    } catch (leaveErr) {
+      console.error("[attendance] roster leave lookup failed:", leaveErr.message);
+      roster.forEach((entry) => {
+        entry.onLeave = false;
+      });
+    }
 
     res.status(200).json({
       lecture: {

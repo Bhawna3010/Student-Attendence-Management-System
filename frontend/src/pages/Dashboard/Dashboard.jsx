@@ -4,7 +4,6 @@ import {
   AlertCircle,
   AlertTriangle,
   Archive,
-  BarChart3,
   BookOpen,
   Building2,
   CalendarDays,
@@ -24,6 +23,11 @@ import {
   UserCog,
   Users,
   XCircle,
+  QrCode,
+  FileText,
+  LineChart,
+  CalendarRange,
+  ScanLine,
 } from "lucide-react";
 import { getAuthHeaders, API_BASE_URL } from "../../utils/api";
 import "./Dashboard.css";
@@ -492,10 +496,11 @@ function Dashboard() {
                 title="Quick actions"
                 items={[
                   { to: "/attendance", label: "Mark attendance", icon: ClipboardCheck },
-                  { to: "/students", label: "Students", icon: GraduationCap },
-                  { to: "/timetable", label: "Timetable", icon: CalendarDays },
+                  { to: "/qr-attendance", label: "Start QR attendance", icon: QrCode },
+                  { to: "/leaves", label: "Review leave requests", icon: FileText },
+                  { to: "/analytics", label: "Analytics & trends", icon: LineChart },
+                  { to: "/calendar", label: "Schedule & substitutes", icon: CalendarRange },
                   { to: "/academic", label: "Academic masters", icon: Landmark },
-                  { to: "/reports", label: "Reports", icon: BarChart3 },
                   { to: "/users", label: "Users and approvals", icon: UserCog },
                   { to: "/audit-logs", label: "Audit logs", icon: ShieldCheck },
                 ]}
@@ -677,9 +682,10 @@ function Dashboard() {
               title="Quick actions"
               items={[
                 { to: "/attendance", label: "Mark attendance", icon: ClipboardCheck },
-                { to: "/students", label: "My students", icon: GraduationCap },
-                { to: "/timetable", label: "Weekly timetable", icon: CalendarDays },
-                { to: "/reports", label: "Attendance reports", icon: BarChart3 },
+                { to: "/qr-attendance", label: "Start QR attendance", icon: QrCode },
+                { to: "/leaves", label: "Leave requests", icon: FileText },
+                { to: "/calendar", label: "My schedule calendar", icon: CalendarRange },
+                { to: "/analytics", label: "Class analytics", icon: LineChart },
               ]}
             />
           </section>
@@ -761,6 +767,26 @@ function Dashboard() {
               </div>
             </div>
           )}
+
+          {/* Student shortcuts */}
+          <div className="dash-student-actions">
+            <Link to="/scan" className="ui-card dash-student-action">
+              <span className="ui-stat-icon"><ScanLine size={18} /></span>
+              <span>
+                <strong>Scan QR attendance</strong>
+                <small>Check in to your current lecture</small>
+              </span>
+              <ChevronRight size={16} className="dash-student-action-chevron" />
+            </Link>
+            <Link to="/leaves" className="ui-card dash-student-action">
+              <span className="ui-stat-icon warning"><FileText size={18} /></span>
+              <span>
+                <strong>Apply for leave</strong>
+                <small>Request leave and track approvals</small>
+              </span>
+              <ChevronRight size={16} className="dash-student-action-chevron" />
+            </Link>
+          </div>
 
           {/* Hero: overall attendance + profile */}
           <section className="ui-card dash-hero">

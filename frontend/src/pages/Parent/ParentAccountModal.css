@@ -1,0 +1,65 @@
+/* Admin: create / edit parent account modal */
+.pam-modal { max-width: 620px; }
+
+.pam-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.pam-students { gap: var(--space-2); }
+
+.pam-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.pam-chip { height: 24px; padding-right: 4px; }
+
+.pam-chip button {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 50%;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.pam-chip button:hover { opacity: 1; background: rgba(37, 99, 235, 0.12); }
+
+.pam-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.pam-list-state { padding: 20px; text-align: center; font-size: 13px; }
+
+.pam-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.pam-option:last-child { border-bottom: none; }
+.pam-option:hover { background: var(--bg-hover); }
+.pam-option.selected { background: var(--primary-light); }
+.pam-option input { width: 16px; height: 16px; accent-color: var(--primary); flex-shrink: 0; }
+.pam-option-text { display: flex; flex-direction: column; min-width: 0; }
+
+.pam-footer { flex-wrap: wrap; }
+.pam-delete { margin-right: auto; }
+
+.pam-spinner {
+  width: 12px;
+  height: 12px;
+  border-color: rgba(255, 255, 255, 0.45);
+  border-top-color: #fff;
+}
+
+@media (max-width: 560px) {
+  .pam-grid { grid-template-columns: minmax(0, 1fr); }
+  .pam-footer .ui-btn { flex: 1 1 auto; }
+  .pam-delete { margin-right: 0; flex-basis: 100%; }
+}

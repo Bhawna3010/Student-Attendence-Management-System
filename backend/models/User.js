@@ -23,13 +23,25 @@ const userSchema = new mongoose.Schema(
 
     role: {
       type: String,
-      enum: ["admin", "teacher", "student"],
+      enum: ["admin", "teacher", "student", "parent"],
       default: "student",
       required: true,
     },
 
     // Teacher accounts registered publicly require administrator approval before activation.
     // Students and provisioned administrators are approved by default.
+    // Parent accounts: the students (Student documents) this parent can view
+    linkedStudentIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Student",
+      },
+    ],
+    phone: {
+      type: String,
+      default: "",
+      trim: true,
+    },
     isApproved: {
       type: Boolean,
       default: true,

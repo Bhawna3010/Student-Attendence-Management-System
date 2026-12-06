@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   BookOpen,
@@ -21,9 +21,8 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { API_BASE_URL } from "../../utils/api";
 import "./Timetable.css";
-
-const API_BASE_URL = "http://localhost:5000";
 
 const DAYS_OF_WEEK = [
   "Monday",
@@ -102,6 +101,12 @@ function Timetable() {
     periodNumber: 1,
     roomNo: "Room 101",
   });
+
+  // Room allocation: free-room suggestions for the slot being added/edited
+  const [roomSuggestions, setRoomSuggestions] = useState([]);
+  const [roomSuggestKey, setRoomSuggestKey] = useState("");
+  const [roomOtherMode, setRoomOtherMode] = useState(false);
+  const roomTouchedRef = useRef(false);
 
   const handleLogout = useCallback(() => {
     localStorage.removeItem("token");
@@ -244,6 +249,60 @@ function Timetable() {
     };
   }, [handleLogout, isAdmin, refreshCounter, selectedClass, selectedSession]);
 
+  // Fetch free-room suggestions whenever the modal's day/period/class/subject changes
+  const roomSuggestQuery = useMemo(() => {
+    if (!formData.dayOfWeek || !formData.periodNumber) return "";
+    const params = new URLSearchParams({
+      dayOfWeek: formData.dayOfWeek,
+      periodNumber: String(formData.periodNumber),
+    });
+    if (formData.classSectionId) params.set("classSectionId", formData.classSectionId);
+    if (formData.subjectId) params.set("subjectId", formData.subjectId);
+    if (formData.academicSessionId) params.set("academicSessionId", formData.academicSessionId);
+    if (modalMode === "edit" && editingSlotId) params.set("excludeSlotId", editingSlotId);
+    return params.toString();
+  }, [
+    editingSlotId,
+    formData.academicSessionId,
+    formData.classSectionId,
+    formData.dayOfWeek,
+    formData.periodNumber,
+    formData.subjectId,
+    modalMode,
+  ]);
+
+  useEffect(() => {
+    if (!showModal || !isAdmin || !roomSuggestQuery) return undefined;
+    let ignore = false;
+    fetch(`${API_BASE_URL}/api/timetable/rooms/suggest?${roomSuggestQuery}`, { headers: getAuthHeaders() })
+      .then((res) => (res.ok ? res.json() : { rooms: [] }))
+      .then((data) => {
+        if (ignore) return;
+        const rooms = Array.isArray(data?.rooms) ? data.rooms : [];
+        setRoomSuggestions(rooms);
+        setRoomSuggestKey(roomSuggestQuery);
+        if (modalMode === "add" && !roomTouchedRef.current && rooms.length > 0) {
+          setFormData((f) => ({ ...f, roomNo: rooms[0].name }));
+        }
+      })
+      .catch(() => {
+        if (ignore) return;
+        setRoomSuggestions([]);
+        setRoomSuggestKey(roomSuggestQuery);
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [showModal, isAdmin, modalMode, roomSuggestQuery]);
+
+  const roomSuggestLoading = Boolean(roomSuggestQuery) && roomSuggestKey !== roomSuggestQuery;
+
+  const listedRoom = roomSuggestions.find(
+    (r) => r.name.toLowerCase() === String(formData.roomNo || "").trim().toLowerCase()
+  );
+  const showRoomOther =
+    roomOtherMode || (!listedRoom && !roomSuggestLoading && Boolean(String(formData.roomNo || "").trim()));
+
   // Available classes filtered by selected session & department
   const filteredAvailableClasses = useMemo(() => {
     return classSections.filter((cls) => {
@@ -372,6 +431,10 @@ function Timetable() {
     setModalError("");
     setModalMode("add");
     setEditingSlotId(null);
+    setRoomOtherMode(false);
+    setRoomSuggestions([]);
+    setRoomSuggestKey("");
+    roomTouchedRef.current = false;
 
     const initialClassId = effectiveClass || (filteredAvailableClasses[0]?._id ?? "");
     const initialSessionId = selectedSession || (sessions[0]?._id ?? "");
@@ -395,6 +458,10 @@ function Timetable() {
     setModalError("");
     setModalMode("edit");
     setEditingSlotId(slot._id);
+    setRoomOtherMode(false);
+    setRoomSuggestions([]);
+    setRoomSuggestKey("");
+    roomTouchedRef.current = true;
 
     setFormData({
       academicSessionId: slot.academicSessionId?._id || slot.academicSessionId || "",
@@ -1263,16 +1330,50 @@ function Timetable() {
                   {/* Room Number */}
                   <div className="ui-field tt-span-full">
                     <label className="ui-label" htmlFor="tt-m-room">Room</label>
-                    <input
+                    <select
                       id="tt-m-room"
-                      type="text"
-                      className="ui-input"
-                      value={formData.roomNo}
-                      onChange={(e) =>
-                        setFormData({ ...formData, roomNo: e.target.value })
-                      }
-                      placeholder="e.g. Room 204, AI Lab"
-                    />
+                      className="ui-select"
+                      value={showRoomOther ? "__other__" : listedRoom?.name || ""}
+                      onChange={(e) => {
+                        roomTouchedRef.current = true;
+                        if (e.target.value === "__other__") {
+                          setRoomOtherMode(true);
+                          return;
+                        }
+                        setRoomOtherMode(false);
+                        setFormData({ ...formData, roomNo: e.target.value });
+                      }}
+                    >
+                      {!showRoomOther && !listedRoom && (
+                        <option value="">
+                          {roomSuggestLoading ? "Checking free rooms..." : "Select room"}
+                        </option>
+                      )}
+                      {roomSuggestions.map((r) => (
+                        <option key={r.name} value={r.name}>
+                          {`${r.name} (free)${r.capacity ? ` · ${r.capacity} seats` : ""}${r.type ? ` · ${r.type}` : ""}${r.recommended ? " · recommended" : ""}`}
+                        </option>
+                      ))}
+                      <option value="__other__">Other…</option>
+                    </select>
+                    {showRoomOther && (
+                      <input
+                        id="tt-m-room-other"
+                        type="text"
+                        className="ui-input tt-room-other"
+                        value={formData.roomNo}
+                        onChange={(e) =>
+                          setFormData({ ...formData, roomNo: e.target.value })
+                        }
+                        placeholder="e.g. Room 204, AI Lab"
+                        aria-label="Room name"
+                      />
+                    )}
+                    {!roomSuggestLoading && roomSuggestions.length === 0 && (
+                      <span className="ui-help">
+                        No free registered rooms for this period. Enter a room name instead.
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>

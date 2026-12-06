@@ -28,6 +28,12 @@ The Student Attendance Management System provides an end-to-end institutional wo
 4. **Role-Based Access Control (RBAC):** Distinct interfaces and API authorization gates for `admin`, `teacher`, and `student` roles.
 5. **Secure CSV Export Engine:** RFC 4180-compliant CSV exports with CSV formula injection defense for attendance summaries, daily sheets, and department analytics.
 6. **Append-Only Cryptographic Audit Logging:** Linear HMAC-SHA256 hash-chained audit logging pipeline with optimistic concurrency control (OCC) and multi-epoch checkpointing.
+7. **QR Code Attendance:** Teachers project a QR code (rotates every 20 seconds, with a 6-digit fallback code) for a lecture; students scan it on their phone to mark themselves present. Codes expire, duplicates are blocked, and remaining students can be marked absent when the session closes.
+8. **Analytics & Predictions:** Monthly and daily attendance graphs, subject-wise percentages, class comparison, weekday patterns, the low-attendance list, and end-of-term projections with a risk level per student.
+9. **Smart Notifications:** In-app bell plus optional email. Students and parents get low-attendance alerts, teachers get reminders for lectures not yet marked, admins get a daily summary, and parents get absence alerts.
+10. **Parent Portal:** Parent accounts (created by admins) linked to one or more children: attendance, eligibility, a monthly calendar, absences, and a downloadable monthly CSV report.
+11. **Leave Management:** Students or parents apply for leave; assigned teachers or admins approve or reject. Approval turns matching absences into “Excused”, and the attendance roster shows students on leave.
+12. **Smart Timetable:** Class/teacher/room clash detection, a room register with free-room finder, substitute-teacher assignment with clash checks, and a dated schedule calendar. Substitutes can mark attendance for the lectures they cover.
 
 ---
 
@@ -67,9 +73,24 @@ npm --prefix frontend run dev
 | Admin | `admin@demo.com` | `Admin@123` |
 | Teacher | `neha@demo.com` (also `arjun@`, `kavita@`, `sanjay@`, `pradeep@`, `leena@demo.com`) | `Teacher@123` |
 | Student | `student1@demo.com` … `student24@demo.com` | `Student@123` |
+| Parent | `parent1@demo.com` (children: student1, student2), `parent2@demo.com` (child: student4) | `Parent@123` |
 | Pending teacher | `rohit@demo.com` (blocked until an admin approves them in **Manage Users**) | `Teacher@123` |
 
-The demo includes 3 class sections, 7 subjects, a full Mon–Fri timetable, about 5 weeks of period-wise attendance, and 6 students below 75% who appear on the defaulter watchlist.
+The demo includes 3 class sections, 7 subjects, a full Mon–Fri timetable, period-wise attendance from the start of term (August) until yesterday, 6 students below 75% on the defaulter watchlist, parent accounts, leave requests, substitutions, rooms and sample notifications.
+
+### Email notifications (optional)
+Notifications always appear in the app (bell icon). To also send them by email, add your mail server to `backend/.env` and restart the backend:
+```
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=you@gmail.com
+SMTP_PASS=your-app-password
+SMTP_FROM=Attendify <you@gmail.com>
+```
+Admins can check the setup with **Notifications → Send test email**. See `backend/.env.example` for scheduler settings.
+
+### QR scanning on phones
+Browsers only allow camera access on `https://` or `localhost`. On a local network (e.g. `http://192.168.x.x:5173`) students can type the 6-digit code shown under the QR instead; once deployed on HTTPS, scanning works directly.
 
 ### Run every test suite
 With the local database running:
@@ -77,7 +98,7 @@ With the local database running:
 echo TEST_MONGO_URI=mongodb://127.0.0.1:27017/student_attendance_test?replicaSet=rs0 > tests/.env.test
 npm --prefix backend run test:all
 ```
-`test:all` reseeds the isolated `student_attendance_test` database with the regression baseline (`tests/helpers/seed_regression_baseline.cjs`) before each of the 17 suites and prints a pass/fail matrix. It never touches `student_attendance`.
+`test:all` reseeds the isolated `student_attendance_test` database with the regression baseline (`tests/helpers/seed_regression_baseline.cjs`) before each of the 23 suites and prints a pass/fail matrix. It never touches `student_attendance`.
 
 ---
 

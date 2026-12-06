@@ -20,6 +20,7 @@ try {
 require("dotenv").config();
 const mongoose = require("mongoose");
 const app = require("./app");
+const notificationScheduler = require("./utils/notificationScheduler");
 
 const PORT = process.env.PORT || 5000;
 
@@ -47,7 +48,10 @@ async function startServer() {
 
     const server = app.listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);
+      // Smart notifications: periodic reminders, alerts and summaries (skipped when NODE_ENV=test)
+      notificationScheduler.startScheduler();
     });
+    server.on("close", () => notificationScheduler.stopScheduler());
     return server;
   } catch (error) {
     console.error("MongoDB connection error:", error.message);

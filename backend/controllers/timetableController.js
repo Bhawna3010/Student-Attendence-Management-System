@@ -9,6 +9,13 @@ const Student = require("../models/Student");
 const { recordAuditEvent, runInTransaction } = require("../utils/auditLogger");
 
 const { isValidObjectId, escapeRegex } = require("../utils/validators");
+const Room = require("../models/Room");
+
+// Room allocation guard: a room registered as Inactive cannot be allocated
+async function findInactiveRoom(roomName) {
+  if (!roomName || !String(roomName).trim()) return null;
+  return Room.findOne({ nameKey: Room.normalizeRoomName(roomName), status: "Inactive" }).lean();
+}
 
 const VALID_DAYS = [
   "Monday",
@@ -193,6 +200,14 @@ exports.createTimetableSlot = async (req, res) => {
     // A room cannot be booked for two different classes in the same period on the same day
     // -----------------------------------------------------------------
     const trimmedRoom = (roomNo && roomNo.trim()) || "Main Hall";
+    const inactiveRoom = await findInactiveRoom(trimmedRoom);
+    if (inactiveRoom) {
+      return res.status(400).json({
+        message: `Room "${inactiveRoom.name}" is marked Inactive and cannot be allocated.`,
+        conflictType: "ROOM_INACTIVE",
+      });
+    }
+
     const roomConflict = await TimetableSlot.findOne({
       academicSessionId,
       dayOfWeek,
@@ -544,6 +559,15 @@ exports.updateTimetableSlot = async (req, res) => {
 
     // If day, period, or room changed -> re-run room collision check
     const targetRoom = roomNo !== undefined ? roomNo.trim() : slot.roomNo;
+    if (roomNo !== undefined) {
+      const inactiveRoom = await findInactiveRoom(targetRoom);
+      if (inactiveRoom) {
+        return res.status(400).json({
+          message: `Room "${inactiveRoom.name}" is marked Inactive and cannot be allocated.`,
+          conflictType: "ROOM_INACTIVE",
+        });
+      }
+    }
     if (dayOfWeek || periodNumber !== undefined || roomNo !== undefined) {
       const roomConflict = await TimetableSlot.findOne({
         academicSessionId: targetSession,
@@ -663,5 +687,103 @@ exports.deleteTimetableSlot = async (req, res) => {
   } catch (error) {
     const status = error.statusCode || 500;
     res.status(status).json({ message: error.message || "Error cancelling timetable slot", error: error.message });
+  }
+};
+
+// Suggest free rooms for a weekly slot (Admin)
+// GET /api/timetable/rooms/suggest?dayOfWeek=&periodNumber=&classSectionId=&subjectId=&academicSessionId=&excludeSlotId=
+exports.suggestRooms = async (req, res) => {
+  try {
+    const { dayOfWeek, classSectionId, subjectId, academicSessionId, excludeSlotId } = req.query;
+    const periodNumber = Number(req.query.periodNumber);
+    if (!VALID_DAYS.includes(dayOfWeek)) {
+      return res.status(400).json({ message: `Invalid day of week. Allowed values: ${VALID_DAYS.join(", ")}.` });
+    }
+    if (!Number.isInteger(periodNumber) || periodNumber < 1) {
+      return res.status(400).json({ message: "periodNumber must be a positive integer." });
+    }
+    for (const [key, val] of Object.entries({ classSectionId, subjectId, academicSessionId, excludeSlotId })) {
+      if (val && !isValidObjectId(val)) return res.status(400).json({ message: `Invalid ${key} format.` });
+    }
+
+    let sessionId = academicSessionId || null;
+    let classSection = null;
+    if (classSectionId) {
+      classSection = await ClassSection.findById(classSectionId).select("name capacity academicSessionId").lean();
+      if (classSection && !sessionId) sessionId = classSection.academicSessionId;
+    }
+    if (!sessionId) {
+      const current =
+        (await AcademicSession.findOne({ isCurrent: true }).lean()) ||
+        (await AcademicSession.findOne({ status: "Active" }).lean());
+      sessionId = current?._id || null;
+    }
+    const subject = subjectId ? await Subject.findById(subjectId).select("name type").lean() : null;
+    const wantsLab = Boolean(subject && ["Lab", "Practical"].includes(subject.type));
+    const classSize = classSection?.capacity || null;
+
+    const [registered, occupied] = await Promise.all([
+      Room.find().lean(),
+      sessionId
+        ? TimetableSlot.find({
+            academicSessionId: sessionId,
+            dayOfWeek,
+            periodNumber,
+            status: "Active",
+            ...(excludeSlotId ? { _id: { $ne: excludeSlotId } } : {}),
+          })
+            .populate("classSectionId", "name")
+            .lean()
+        : [],
+    ]);
+    const occupiedMap = new Map(occupied.map((s) => [Room.normalizeRoomName(s.roomNo || "Main Hall"), s]));
+
+    // Registry rooms; when the registry is empty, fall back to room names already in use
+    let candidates = registered.map((r) => ({ ...r, registered: true }));
+    if (candidates.length === 0 && sessionId) {
+      const names = await TimetableSlot.distinct("roomNo", { academicSessionId: sessionId, status: "Active" });
+      candidates = names.filter(Boolean).map((name) => ({
+        _id: null, name, nameKey: Room.normalizeRoomName(name), capacity: null, type: null, status: "Active", building: "", registered: false,
+      }));
+    }
+
+    const rooms = candidates
+      .filter((r) => r.status === "Active")
+      .map((r) => {
+        const occ = occupiedMap.get(r.nameKey);
+        const fitsCapacity = classSize && r.capacity ? r.capacity >= classSize : null;
+        const typeMatch = r.type ? (wantsLab ? r.type === "Lab" : r.type === "Classroom") : null;
+        return {
+          id: r._id,
+          name: r.name,
+          building: r.building || "",
+          capacity: r.capacity,
+          type: r.type,
+          registered: r.registered,
+          free: !occ,
+          occupiedBy: occ ? occ.classSectionId?.name || "another class" : null,
+          fitsCapacity,
+          typeMatch,
+        };
+      });
+
+    const score = (r) => (r.typeMatch === true ? 2 : 0) + (r.fitsCapacity !== false ? 1 : 0);
+    const free = rooms
+      .filter((r) => r.free)
+      .sort((a, b) => score(b) - score(a) || (a.capacity || 0) - (b.capacity || 0) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    free.forEach((r, i) => {
+      r.recommended = i === 0 || score(r) === score(free[0]);
+    });
+
+    res.status(200).json({
+      dayOfWeek,
+      periodNumber,
+      classCapacity: classSize,
+      wantsLab,
+      rooms: free,
+      occupied: rooms.filter((r) => !r.free),
+    });
+  } catch (error) {
+    res.status(500).json({ message: "Error suggesting rooms", error: error.message });
   }
 };

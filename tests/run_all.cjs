@@ -35,6 +35,12 @@ const SUITES = [
   ["phase2e-step5b", "backend/phase-2e/test_phase_2e_step5b_audit_logging.cjs"],
   ["audit-inmemory", "backend/phase-2e/test_audit_chain_inmemory.cjs"],
   ["e2e", "integration/test_e2e_flow.cjs"],
+  ["qr-attendance", "backend/features/test_qr_attendance.cjs"],
+  ["analytics", "backend/features/test_analytics.cjs"],
+  ["notifications", "backend/features/test_notifications.cjs"],
+  ["parent-portal", "backend/features/test_parent_portal.cjs"],
+  ["leaves", "backend/features/test_leaves.cjs"],
+  ["substitutions", "backend/features/test_substitutions.cjs"],
 ];
 
 const filters = process.argv.slice(2);

@@ -328,3 +328,8 @@
     padding: var(--space-3) var(--space-4);
   }
 }
+
+/* ---------- Room picker (free-room suggestions) ---------- */
+.tt-room-other {
+  margin-top: var(--space-2);
+}

@@ -25,9 +25,9 @@ router.get("/users", async (req, res) => {
 router.put("/users/:id/role", async (req, res) => {
   try {
     const { role } = req.body;
-    if (!role || !["admin", "teacher", "student"].includes(role)) {
+    if (!role || !["admin", "teacher", "student", "parent"].includes(role)) {
       return res.status(400).json({
-        message: "Invalid role. Role must be one of: 'admin', 'teacher', 'student'.",
+        message: "Invalid role. Role must be one of: 'admin', 'teacher', 'student', 'parent'.",
       });
     }
 

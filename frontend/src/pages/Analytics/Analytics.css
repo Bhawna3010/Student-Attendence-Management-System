@@ -1,0 +1,268 @@
+/* Analytics page: page-specific rules only; shared styles live in index.css (ui-*) */
+
+.an-page {
+  min-width: 0;
+}
+
+.an-section {
+  margin-bottom: var(--space-5);
+}
+
+.an-content {
+  transition: opacity 0.15s ease;
+}
+
+.an-content-loading {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.an-spin {
+  animation: ui-spin 0.7s linear infinite;
+}
+
+/* KPI row: four across on wide screens */
+.an-kpis {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.an-delta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+}
+
+.an-delta-up {
+  color: var(--success);
+}
+
+.an-delta-down {
+  color: var(--danger);
+}
+
+/* Chart cards */
+.an-chart-card {
+  min-width: 0;
+}
+
+.an-card-title {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.an-card-title > svg {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.an-chart-body {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.an-chart-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 180px;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+/* Recharts tooltip, styled like a card */
+.an-tooltip {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  padding: 10px 12px;
+  min-width: 170px;
+  font-size: 12.5px;
+}
+
+.an-tooltip-title {
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: 6px;
+}
+
+.an-tooltip-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: 2px 0;
+  color: var(--text-body);
+}
+
+.an-tooltip-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.an-tooltip-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.an-tooltip-value {
+  font-weight: 600;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Percentage cell: badge + progress bar */
+.an-pct {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 150px;
+}
+
+.an-pct .ui-badge {
+  min-width: 62px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.an-pct .ui-progress {
+  width: 72px;
+  flex-shrink: 0;
+}
+
+/* Trend arrows */
+.an-trend {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  flex-shrink: 0;
+}
+
+.an-trend-up {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.an-trend-down {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.an-trend-flat {
+  background: var(--neutral-bg);
+  color: var(--text-muted);
+}
+
+.an-text-success {
+  color: var(--success);
+}
+
+.an-text-warning {
+  color: var(--warning);
+}
+
+.an-text-danger {
+  color: var(--danger);
+}
+
+.an-risk-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.an-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.an-link:hover .ui-cell-primary,
+.an-link:focus-visible .ui-cell-primary {
+  color: var(--primary);
+  text-decoration: underline;
+}
+
+.an-nowrap {
+  white-space: nowrap;
+}
+
+.an-small {
+  font-size: 12.5px;
+}
+
+.an-footnote {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+.an-footnote > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Student trend modal */
+.an-modal-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.an-modal-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.an-modal-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.an-modal-heading {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-main);
+  margin-bottom: var(--space-2);
+}
+
+@media (max-width: 1100px) {
+  .an-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .an-card-title p {
+    font-size: 12.5px;
+  }
+
+  .ui-card-header:has(.an-risk-summary) {
+    flex-wrap: wrap;
+  }
+
+  .an-modal-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

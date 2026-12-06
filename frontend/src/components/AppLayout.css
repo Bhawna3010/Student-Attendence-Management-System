@@ -62,7 +62,7 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-light);
-  padding: 18px 10px 6px;
+  padding: 16px 10px 6px;
 }
 .app-nav-link {
   display: flex;
@@ -205,4 +205,13 @@
 }
 @media (max-width: 560px) {
   .app-date { display: none; }
+}
+
+.app-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.app-nav-link {
+  height: 36px;
 }

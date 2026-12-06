@@ -35,7 +35,7 @@ const AuditLog = require("../models/AuditLog");
 const AuditMetadata = require("../models/AuditMetadata");
 const { logBestEffortAuditEvent } = require("../utils/auditLogger");
 
-const PASSWORDS = { admin: "Admin@123", teacher: "Teacher@123", student: "Student@123" };
+const PASSWORDS = { admin: "Admin@123", teacher: "Teacher@123", student: "Student@123", parent: "Parent@123" };
 
 // Deterministic pseudo-random generator so every seed looks the same
 let rngState = 20261203;
@@ -44,8 +44,9 @@ function rand() {
   return rngState / 2147483648;
 }
 
+// Local calendar date (YYYY-MM-DD). toISOString() would shift dates by the UTC offset.
 function ymd(d) {
-  return d.toISOString().slice(0, 10);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -200,18 +201,26 @@ async function main() {
   // Each student gets an attendance "habit"; every 4th student is a defaulter (< 75%)
   const presentRate = new Map(students.map((s, i) => [String(s._id), i % 4 === 3 ? 0.6 : 0.82 + rand() * 0.16]));
 
-  // ---------- Period-wise attendance for the last ~5 weeks ----------
+  // Some students improve over the term, some slip — gives the trend/prediction charts real shape
+  const drift = new Map(students.map((s, i) => [String(s._id), i % 5 === 0 ? 0.14 : i % 5 === 1 ? -0.14 : 0]));
+
+  // ---------- Period-wise attendance from the start of term until yesterday ----------
   const today = new Date();
-  const start = new Date(today);
-  start.setDate(start.getDate() - 35);
+  const start = new Date("2026-08-03T00:00:00"); // first Monday of the session
+  if (start > today) start.setTime(today.getTime() - 35 * 86400000);
+  const holidays = new Set(["2026-08-15", "2026-10-02", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]);
+  const span = Math.max(1, today - start);
   const attendance = [];
   for (let d = new Date(start); d < today; d.setDate(d.getDate() + 1)) {
     const dayName = DAYS[d.getDay()];
     const date = ymd(d);
+    if (holidays.has(date)) continue;
+    const progress = (d - start) / span; // 0 at term start → 1 today
     for (const slot of timetable.filter((t) => t.dayOfWeek === dayName)) {
       for (const s of students.filter((st) => String(st.classSectionId) === String(slot.classSectionId))) {
         const r = rand();
-        const rate = presentRate.get(String(s._id));
+        const base = presentRate.get(String(s._id)) + drift.get(String(s._id)) * (progress - 0.5);
+        const rate = Math.min(0.99, Math.max(0.3, base));
         const status = r < rate ? (rand() < 0.08 ? "Late" : "Present") : (rand() < 0.15 ? "Excused" : "Absent");
         attendance.push({
           studentId: s._id, academicSessionId: session._id, classSectionId: slot.classSectionId,
@@ -222,6 +231,24 @@ async function main() {
     }
   }
   await Attendance.insertMany(attendance, { ordered: false });
+
+  // ---------- Feature demo data (backend/scripts/demo/*.cjs) ----------
+  // Each file exports: async function (ctx) — see the ctx object below.
+  const ctx = {
+    mongoose, admin, teachers, pendingTeacherEmail: "rohit@demo.com",
+    session, departments: { cse, ece }, classes: { classA, classB, classE },
+    subjects: { dsa, dbms, os, maths, dsaLab, signals, digital },
+    timetable: await TimetableSlot.find().lean(),
+    students, // Student documents (each has userId -> its student User account)
+    passwords: PASSWORDS, hashes: { adminHash, teacherHash, studentHash },
+  };
+  const demoDir = require("path").join(__dirname, "demo");
+  if (require("fs").existsSync(demoDir)) {
+    for (const file of require("fs").readdirSync(demoDir).filter((n) => n.endsWith(".cjs")).sort()) {
+      const summary = await require(require("path").join(demoDir, file))(ctx);
+      console.log(`   + ${file}: ${summary || "done"}`);
+    }
+  }
 
   // ---------- A few audit entries through the real hash-chained pipeline ----------
   if (process.env.AUDIT_HMAC_SECRET) {
@@ -237,6 +264,7 @@ async function main() {
   console.log(`   Admin    admin@demo.com           ${PASSWORDS.admin}`);
   console.log(`   Teacher  neha@demo.com            ${PASSWORDS.teacher}   (also arjun@, kavita@, sanjay@, pradeep@, leena@demo.com)`);
   console.log(`   Student  student1@demo.com        ${PASSWORDS.student}   (student1..student24@demo.com)`);
+  console.log("   Parent   parent1@demo.com         Parent@123    (also parent2@demo.com)");
   console.log("   Pending  rohit@demo.com (teacher awaiting admin approval)\n");
   await mongoose.disconnect();
 }

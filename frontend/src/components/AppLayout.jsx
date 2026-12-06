@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -13,19 +13,61 @@ import {
   Menu,
   X,
   GraduationCap,
+  QrCode,
+  ScanLine,
+  LineChart,
+  CalendarRange,
+  FileText,
+  Bell,
 } from "lucide-react";
+import NotificationBell from "./NotificationBell";
 import "./AppLayout.css";
 
-const NAV = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ["admin", "teacher", "student"] },
-  { to: "/attendance", label: "Attendance", icon: ClipboardCheck, roles: ["admin", "teacher"] },
-  { to: "/students", label: "Students", icon: Users, roles: ["admin", "teacher"] },
-  { to: "/timetable", label: "Timetable", icon: CalendarDays, roles: ["admin", "teacher"] },
-  { to: "/reports", label: "Reports", icon: BarChart3, roles: ["admin", "teacher"] },
-  { section: "Administration", roles: ["admin"] },
-  { to: "/academic", label: "Academic Setup", icon: Building2, roles: ["admin"] },
-  { to: "/users", label: "Users & Access", icon: UserCog, roles: ["admin"] },
-  { to: "/audit-logs", label: "Audit Logs", icon: ShieldCheck, roles: ["admin"] },
+const ALL = ["admin", "teacher", "student", "parent"];
+const STAFF = ["admin", "teacher"];
+
+// Grouped navigation; a section header only shows if the role can see one of its links
+const NAV_GROUPS = [
+  {
+    items: [
+      { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, roles: ALL },
+      { to: "/scan", label: "Scan Attendance", icon: ScanLine, roles: ["student"] },
+      { to: "/leaves", label: "Leave Requests", icon: FileText, roles: ["student", "parent"] },
+      { to: "/notifications", label: "Notifications", icon: Bell, roles: ["student", "parent"] },
+    ],
+  },
+  {
+    section: "Attendance",
+    items: [
+      { to: "/attendance", label: "Mark Attendance", icon: ClipboardCheck, roles: STAFF },
+      { to: "/qr-attendance", label: "QR Attendance", icon: QrCode, roles: STAFF },
+      { to: "/leaves", label: "Leave Requests", icon: FileText, roles: STAFF },
+    ],
+  },
+  {
+    section: "Academics",
+    items: [
+      { to: "/students", label: "Students", icon: Users, roles: STAFF },
+      { to: "/timetable", label: "Timetable", icon: CalendarDays, roles: STAFF },
+      { to: "/calendar", label: "Schedule Calendar", icon: CalendarRange, roles: STAFF },
+    ],
+  },
+  {
+    section: "Insights",
+    items: [
+      { to: "/reports", label: "Reports", icon: BarChart3, roles: STAFF },
+      { to: "/analytics", label: "Analytics", icon: LineChart, roles: STAFF },
+      { to: "/notifications", label: "Notifications", icon: Bell, roles: STAFF },
+    ],
+  },
+  {
+    section: "Administration",
+    items: [
+      { to: "/academic", label: "Academic Setup", icon: Building2, roles: ["admin"] },
+      { to: "/users", label: "Users & Access", icon: UserCog, roles: ["admin"] },
+      { to: "/audit-logs", label: "Audit Logs", icon: ShieldCheck, roles: ["admin"] },
+    ],
+  },
 ];
 
 const TITLES = {
@@ -37,9 +79,15 @@ const TITLES = {
   "/academic": "Academic Setup",
   "/users": "Users & Access",
   "/audit-logs": "Audit Logs",
+  "/qr-attendance": "QR Attendance",
+  "/scan": "Scan Attendance",
+  "/analytics": "Analytics",
+  "/notifications": "Notifications",
+  "/leaves": "Leave Requests",
+  "/calendar": "Schedule Calendar",
 };
 
-const ROLE_LABEL = { admin: "Administrator", teacher: "Faculty", student: "Student" };
+const ROLE_LABEL = { admin: "Administrator", teacher: "Faculty", student: "Student", parent: "Parent" };
 
 function readUser() {
   try {
@@ -74,7 +122,9 @@ export default function AppLayout() {
     navigate("/", { replace: true });
   };
 
-  const items = NAV.filter((i) => i.roles.includes(role));
+  const groups = NAV_GROUPS.map((g) => ({ ...g, items: g.items.filter((i) => i.roles.includes(role)) })).filter(
+    (g) => g.items.length > 0
+  );
 
   return (
     <div className={`app-shell ${mobileOpen ? "nav-open" : ""}`}>
@@ -90,23 +140,22 @@ export default function AppLayout() {
         </div>
 
         <nav className="app-nav">
-          {items.map((item) =>
-            item.section ? (
-              <div key={item.section} className="app-nav-section">
-                {item.section}
-              </div>
-            ) : (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                onClick={() => setMobileOpen(false)}
-                className={({ isActive }) => `app-nav-link ${isActive ? "active" : ""}`}
-              >
-                <item.icon size={18} strokeWidth={1.9} />
-                <span>{item.label}</span>
-              </NavLink>
-            )
-          )}
+          {groups.map((group, gi) => (
+            <div key={group.section || `group-${gi}`} className="app-nav-group">
+              {group.section && <div className="app-nav-section">{group.section}</div>}
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={() => setMobileOpen(false)}
+                  className={({ isActive }) => `app-nav-link ${isActive ? "active" : ""}`}
+                >
+                  <item.icon size={18} strokeWidth={1.9} />
+                  <span>{item.label}</span>
+                </NavLink>
+              ))}
+            </div>
+          ))}
         </nav>
 
         <div className="app-sidebar-footer">
@@ -133,17 +182,26 @@ export default function AppLayout() {
           </button>
           <div className="app-topbar-title">{title}</div>
           <div className="app-topbar-right">
+            <NotificationBell />
             <span className="app-date">
               {new Date().toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" })}
             </span>
-            <span className={`ui-badge ${role === "admin" ? "ui-badge-primary" : role === "teacher" ? "ui-badge-success" : "ui-badge-info"}`}>
+            <span className={`ui-badge ${role === "admin" ? "ui-badge-primary" : role === "teacher" ? "ui-badge-success" : role === "parent" ? "ui-badge-warning" : "ui-badge-info"}`}>
               {ROLE_LABEL[role]}
             </span>
           </div>
         </header>
 
         <main className="app-content">
-          <Outlet />
+          <Suspense
+            fallback={
+              <div className="ui-loading">
+                <span className="ui-spinner" /> Loading...
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

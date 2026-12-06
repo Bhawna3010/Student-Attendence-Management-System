@@ -10,14 +10,18 @@ import {
   Check,
   CheckCircle2,
   AlertCircle,
+  UserPlus,
+  Link2,
 } from "lucide-react";
 import { getAuthHeaders, API_BASE_URL } from "../../utils/api";
+import ParentAccountModal from "../Parent/ParentAccountModal";
 import "./Users.css";
 
 const ROLE_BADGE = {
   admin: "ui-badge-primary",
   teacher: "ui-badge-success",
   student: "ui-badge-info",
+  parent: "ui-badge-warning",
 };
 
 function Users() {
@@ -38,6 +42,10 @@ function Users() {
   const [error, setError] = useState(null);
   const [successMessage, setSuccessMessage] = useState(null);
   const [approvingId, setApprovingId] = useState(null);
+
+  // Parent accounts (linked children) + add/edit modal
+  const [parentsById, setParentsById] = useState({});
+  const [parentModal, setParentModal] = useState(null); // null | { parent: object|null }
 
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
@@ -106,6 +114,49 @@ function Users() {
     };
   }, [handleLogout, navigate]);
 
+  // Fetch parent accounts with their linked children
+  useEffect(() => {
+    let ignore = false;
+    fetch(`${API_BASE_URL}/api/parent/accounts`, { headers: getAuthHeaders() })
+      .then((res) => (res.ok ? res.json() : { parents: [] }))
+      .then((data) => {
+        if (!ignore) {
+          setParentsById(Object.fromEntries((data.parents || []).map((p) => [String(p._id), p])));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const handleParentSaved = (parent, { created, deleted } = {}) => {
+    const id = String(parent._id);
+    setParentModal(null);
+    setError(null);
+    if (deleted) {
+      setParentsById((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      setUsers((prev) => prev.filter((u) => String(u._id || u.id) !== id));
+      setSuccessMessage(`Parent account "${parent.name}" was deleted.`);
+      return;
+    }
+    setParentsById((prev) => ({ ...prev, [id]: parent }));
+    if (created) {
+      setUsers((prev) => [
+        { _id: parent._id, name: parent.name, email: parent.email, role: "parent", isApproved: true, createdAt: parent.createdAt },
+        ...prev,
+      ]);
+      setSuccessMessage(`Parent account "${parent.name}" created and linked to ${parent.children.length} student(s).`);
+    } else {
+      setUsers((prev) => prev.map((u) => (String(u._id || u.id) === id ? { ...u, name: parent.name } : u)));
+      setSuccessMessage(`Updated "${parent.name}" (${parent.children.length} linked student(s)).`);
+    }
+  };
+
   // Handle Approve Teacher Account
   const handleApproveTeacher = async (userId, userName) => {
     setApprovingId(userId);
@@ -159,6 +210,7 @@ function Users() {
   const adminCount = users.filter((u) => u.role === "admin").length;
   const teacherCount = users.filter((u) => u.role === "teacher").length;
   const studentCount = users.filter((u) => u.role === "student").length;
+  const parentCount = users.filter((u) => u.role === "parent").length;
   const pendingCount = users.filter(
     (u) => u.role === "teacher" && u.isApproved === false
   ).length;
@@ -181,6 +233,8 @@ function Users() {
         matchesFilter = u.role === "student";
       } else if (filterRole === "admin") {
         matchesFilter = u.role === "admin";
+      } else if (filterRole === "parent") {
+        matchesFilter = u.role === "parent";
       }
 
       return matchesSearch && matchesFilter;
@@ -192,6 +246,7 @@ function Users() {
     { key: "pending", label: "Pending", count: pendingCount },
     { key: "teacher", label: "Teachers", count: teacherCount },
     { key: "student", label: "Students", count: studentCount },
+    { key: "parent", label: "Parents", count: parentCount },
     { key: "admin", label: "Admins", count: adminCount },
   ];
 
@@ -201,6 +256,12 @@ function Users() {
         <div>
           <h1>Users &amp; Access</h1>
           <p>Manage accounts, roles and teacher approvals.</p>
+        </div>
+        <div className="ui-page-actions">
+          <button type="button" className="ui-btn ui-btn-primary" onClick={() => setParentModal({ parent: null })}>
+            <UserPlus size={15} />
+            Add parent
+          </button>
         </div>
       </header>
 
@@ -415,6 +476,19 @@ function Users() {
                             )}
                           </div>
                         </div>
+                        {u.role === "parent" && (
+                          <div className="users-children" aria-label="Linked children">
+                            {(parentsById[String(userId)]?.children || []).length === 0 ? (
+                              <span className="ui-cell-sub">No children linked</span>
+                            ) : (
+                              parentsById[String(userId)].children.map((c) => (
+                                <span key={c._id} className="ui-badge users-child" title={c.className}>
+                                  {c.name} · {c.rollNo}
+                                </span>
+                              ))
+                            )}
+                          </div>
+                        )}
                       </td>
 
                       <td className="ui-muted">{u.email}</td>
@@ -444,7 +518,26 @@ function Users() {
                       </td>
 
                       <td className="users-col-actions">
-                        {isPendingTeacher ? (
+                        {u.role === "parent" ? (
+                          <button
+                            type="button"
+                            className="ui-btn ui-btn-secondary ui-btn-sm"
+                            onClick={() =>
+                              setParentModal({
+                                parent: parentsById[String(userId)] || {
+                                  _id: userId,
+                                  name: u.name,
+                                  email: u.email,
+                                  phone: "",
+                                  linkedStudentIds: [],
+                                },
+                              })
+                            }
+                          >
+                            <Link2 size={14} />
+                            Edit links
+                          </button>
+                        ) : isPendingTeacher ? (
                           <button
                             type="button"
                             className="ui-btn ui-btn-success ui-btn-sm"
@@ -475,6 +568,14 @@ function Users() {
           </div>
         )}
       </div>
+
+      {parentModal && (
+        <ParentAccountModal
+          parent={parentModal.parent}
+          onClose={() => setParentModal(null)}
+          onSaved={handleParentSaved}
+        />
+      )}
     </div>
   );
 }

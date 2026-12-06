@@ -377,3 +377,47 @@
   .dash-slot-action { width: 100%; padding-left: calc(52px + var(--space-3)); }
   .dash .ui-page-header .ui-page-actions { width: 100%; }
 }
+
+/* Student shortcuts */
+.dash-student-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.dash-student-action {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  color: var(--text-body);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.dash-student-action:hover {
+  border-color: var(--primary-border);
+  box-shadow: var(--shadow-sm);
+  color: var(--text-body);
+}
+.dash-student-action > span:nth-child(2) {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.dash-student-action strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+.dash-student-action small {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+.dash-student-action-chevron {
+  color: var(--text-light);
+  flex-shrink: 0;
+}
+@media (max-width: 600px) {
+  .dash-student-actions {
+    grid-template-columns: 1fr;
+  }
+}

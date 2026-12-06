@@ -242,8 +242,9 @@ function Attendance() {
           setStudents(
             (data.roster || []).map((st) => ({
               ...st,
-              status: st.status || "Present",
-              remarks: st.remarks || "",
+              // Students on approved leave default to Excused (only when not already marked)
+              status: st.status || (st.onLeave ? "Excused" : "Present"),
+              remarks: st.remarks || (!st.status && st.onLeave ? `Approved leave (${st.leave?.type || "Leave"})` : ""),
             }))
           );
           setLoadingRoster(false);
@@ -669,6 +670,18 @@ function Attendance() {
                                 title="Existing record in database"
                               >
                                 Saved
+                              </span>
+                            )}
+                            {student.onLeave && (
+                              <span
+                                className="ui-badge ui-badge-primary attendance-onleave"
+                                title={
+                                  student.leave
+                                    ? `${student.leave.type} leave: ${formatDate(student.leave.fromDate)} – ${formatDate(student.leave.toDate)}`
+                                    : "Approved leave"
+                                }
+                              >
+                                On leave
                               </span>
                             )}
                           </div>

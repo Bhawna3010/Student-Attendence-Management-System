@@ -282,7 +282,8 @@ function Reports() {
       const queryString = buildQueryString(params);
       const queryPart = queryString ? `?${queryString}` : "";
 
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
       const classObj = classSections.find((c) => c._id === selectedClassId);
       const classSlug = classObj?.name
         ? classObj.name.replace(/[^a-zA-Z0-9_-]/g, "_")

@@ -96,7 +96,8 @@
   flex-wrap: wrap;
 }
 
-.attendance-saved {
+.attendance-saved,
+.attendance-onleave {
   height: 18px;
   padding: 0 6px;
   font-size: 11px;

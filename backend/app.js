@@ -65,6 +65,20 @@ app.use("/api/export", authMiddleware, exportRoutes);
 const auditLogRoutes = require("./routes/auditLogRoutes");
 app.use("/api/audit-logs", authMiddleware, auditLogRoutes);
 
+// ---------------- Advanced feature modules ----------------
+// QR code attendance (teacher sessions + student check-in)
+app.use("/api/qr", authMiddleware, require("./routes/qrRoutes"));
+// Analytics & trends
+app.use("/api/analytics", authMiddleware, require("./routes/analyticsRoutes"));
+// Notifications (in-app + email)
+app.use("/api/notifications", authMiddleware, require("./routes/notificationRoutes"));
+// Leave management
+app.use("/api/leaves", authMiddleware, require("./routes/leaveRoutes"));
+// Parent portal
+app.use("/api/parent", authMiddleware, require("./routes/parentRoutes"));
+// Substitute teachers & schedule calendar
+app.use("/api/substitutions", authMiddleware, require("./routes/substitutionRoutes"));
+
 // Health Check / Home Route
 app.get("/", (req, res) => {
   res.status(200).json({

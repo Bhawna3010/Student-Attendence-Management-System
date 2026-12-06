@@ -18,6 +18,13 @@ router.get(
   timetableController.getTimetableSlots
 );
 
+// Free room suggestions for a weekly slot (Admin Only) — must precede "/:id"
+router.get(
+  "/rooms/suggest",
+  authorize("admin"),
+  timetableController.suggestRooms
+);
+
 // Teacher's Personal Weekly Schedule (Teacher/Admin)
 router.get(
   "/my-schedule",
