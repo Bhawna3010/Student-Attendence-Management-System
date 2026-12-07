@@ -633,11 +633,19 @@ function Dashboard() {
                           {slot.subject?.code && (
                             <span className="ui-cell-sub dash-inline"> {slot.subject.code}</span>
                           )}
+                          {slot.isSubstitute && (
+                            <span className="ui-badge ui-badge-warning dash-inline" style={{ marginLeft: 8 }}>
+                              Substitute
+                            </span>
+                          )}
                         </div>
                         <div className="dash-slot-meta">
                           <span>
                             {slot.classSection?.name} · Sec {slot.classSection?.section}
                           </span>
+                          {slot.isSubstitute && slot.originalTeacher && (
+                            <span>Covering for {slot.originalTeacher}</span>
+                          )}
                           <span className="dash-slot-room">
                             <MapPin size={12} />
                             {slot.roomNo || "Main Hall"}

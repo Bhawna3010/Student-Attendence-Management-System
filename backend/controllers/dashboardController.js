@@ -9,6 +9,7 @@ const Subject = require("../models/Subject");
 const PeriodSlot = require("../models/PeriodSlot");
 const TeacherAssignment = require("../models/TeacherAssignment");
 const TimetableSlot = require("../models/TimetableSlot");
+const Substitution = require("../models/Substitution");
 
 const {
   calculateAttendanceStats,
@@ -292,7 +293,25 @@ exports.getTeacherDashboardData = async (req, res) => {
     const assignedSubjects = Array.from(subjectMap.values());
 
     // 2. Fetch Teacher's Timetable for Today
-    const todayTimetableSlots = await TimetableSlot.find({
+    // Substitutions today: lectures this teacher hands over, and lectures they cover
+    const todaySubstitutions = await Substitution.find({
+      date: todayStr,
+      status: "Active",
+      $or: [{ originalTeacherId: teacherId }, { substituteTeacherId: teacherId }],
+    })
+      .populate("originalTeacherId", "name")
+      .populate("substituteTeacherId", "name")
+      .lean();
+    const coveredAway = new Map(
+      todaySubstitutions
+        .filter((sub) => String(sub.originalTeacherId?._id || sub.originalTeacherId) === String(teacherId))
+        .map((sub) => [String(sub.timetableSlotId), sub])
+    );
+    const covering = todaySubstitutions.filter(
+      (sub) => String(sub.substituteTeacherId?._id || sub.substituteTeacherId) === String(teacherId)
+    );
+
+    const ownSlots = await TimetableSlot.find({
       teacherId,
       dayOfWeek,
       status: "Active",
@@ -301,6 +320,17 @@ exports.getTeacherDashboardData = async (req, res) => {
       .populate("subjectId", "name code type")
       .populate("academicSessionId", "name isCurrent")
       .sort({ periodNumber: 1 });
+    const coveringSlots = covering.length
+      ? await TimetableSlot.find({ _id: { $in: covering.map((sub) => sub.timetableSlotId) }, status: "Active" })
+          .populate("classSectionId", "name degree semester section")
+          .populate("subjectId", "name code type")
+          .populate("academicSessionId", "name isCurrent")
+      : [];
+    const coveringBySlot = new Map(covering.map((sub) => [String(sub.timetableSlotId), sub]));
+    const todayTimetableSlots = [
+      ...ownSlots.filter((slot) => !coveredAway.has(String(slot._id))),
+      ...coveringSlots,
+    ].sort((x, y) => x.periodNumber - y.periodNumber);
 
     // Check which slots have attendance already recorded for today
     const timetableWithAttendanceStatus = await Promise.all(
@@ -317,10 +347,13 @@ exports.getTeacherDashboardData = async (req, res) => {
           _id: slot._id,
           dayOfWeek: slot.dayOfWeek,
           periodNumber: slot.periodNumber,
-          roomNo: slot.roomNo,
           classSection: slot.classSectionId,
           subject: slot.subjectId,
           isAttendanceMarked: Boolean(hasAttendance),
+          // Set when this teacher is covering the lecture for a colleague today
+          isSubstitute: coveringBySlot.has(String(slot._id)),
+          originalTeacher: coveringBySlot.get(String(slot._id))?.originalTeacherId?.name || null,
+          roomNo: coveringBySlot.get(String(slot._id))?.roomNo || slot.roomNo,
         };
       })
     );
