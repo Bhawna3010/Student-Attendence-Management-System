@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:demo": "vite build --mode demo",
+    "demo": "vite build --mode demo && vite preview"
   },
   "dependencies": {
     "html5-qrcode": "^2.3.8",
