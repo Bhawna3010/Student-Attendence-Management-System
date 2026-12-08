@@ -34,6 +34,8 @@ module.exports = async (ctx) => {
     { name: "Room 202", building: "Academic Block A", capacity: 60, type: "Classroom" },
     { name: "Room 203", building: "Academic Block A", capacity: 48, type: "Classroom" },
     { name: "Room 105", building: "Electronics Block", capacity: 64, type: "Classroom" },
+    { name: "Room 106", building: "Electronics Block", capacity: 64, type: "Classroom" },
+    { name: "Room 204", building: "Academic Block A", capacity: 48, type: "Classroom" },
     { name: "Computer Lab 1", building: "Academic Block A", capacity: 40, type: "Lab" },
     { name: "Computer Lab 2", building: "Academic Block A", capacity: 40, type: "Lab" },
     { name: "Seminar Hall", building: "Admin Block", capacity: 150, type: "Seminar Hall" },

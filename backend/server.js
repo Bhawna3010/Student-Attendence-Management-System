@@ -43,6 +43,18 @@ async function startServer() {
     process.exit(1);
   }
 
+  // Optional: load the demo dataset into an EMPTY database (e.g. a fresh hosted DB).
+  // Never wipes existing data: the seeder skips itself when any student exists.
+  if (String(process.env.SEED_DEMO_IF_EMPTY).toLowerCase() === "true") {
+    const { spawnSync } = require("child_process");
+    console.log("SEED_DEMO_IF_EMPTY=true: loading demo data if the database is empty...");
+    const res = spawnSync(process.execPath, [require("path").join(__dirname, "scripts", "seed_demo.cjs"), "--force", "--if-empty"], {
+      stdio: "inherit",
+      env: process.env,
+    });
+    if (res.status !== 0) console.error("Demo seeding failed; starting the server anyway.");
+  }
+
   try {
     await mongoose.connect(process.env.MONGO_URI);
     console.log("MongoDB connected successfully");

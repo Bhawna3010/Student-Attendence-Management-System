@@ -71,12 +71,17 @@ npm --prefix frontend run dev
 | Role | Email | Password |
 |:--|:--|:--|
 | Admin | `admin@demo.com` | `Admin@123` |
-| Teacher | `neha@demo.com` (also `arjun@`, `kavita@`, `sanjay@`, `pradeep@`, `leena@demo.com`) | `Teacher@123` |
-| Student | `student1@demo.com` … `student24@demo.com` | `Student@123` |
+| Teacher | `neha@demo.com` (also `arjun@`, `kavita@`, `sanjay@`, `pradeep@`, `leena@`, `farhan@`, `meenakshi@`, `vikram@`, `anjali@demo.com`) | `Teacher@123` |
+| Student | `student1@demo.com` … `student200@demo.com` | `Student@123` |
 | Parent | `parent1@demo.com` (children: student1, student2), `parent2@demo.com` (child: student4) | `Parent@123` |
 | Pending teacher | `rohit@demo.com` (blocked until an admin approves them in **Manage Users**) | `Teacher@123` |
 
-The demo includes 3 class sections, 7 subjects, a full Mon–Fri timetable, period-wise attendance from the start of term (August) until yesterday, 6 students below 75% on the defaulter watchlist, parent accounts, leave requests, substitutions, rooms and sample notifications.
+The demo includes 1 admin, 10 teachers, 200 students in 5 class sections (40 each), 7 subjects, a full Mon–Fri timetable, period-wise attendance from the start of term (August) until yesterday, 50 students below 75% on the defaulter watchlist, parent accounts, leave requests, substitutions, rooms and sample notifications.
+
+### Hosted backend (e.g. Render)
+Set these in the hosting dashboard, never in committed files:
+- `SEED_DEMO_IF_EMPTY=true` loads the demo data above on start-up, **only if the database has no students** (it never wipes existing data).
+- `INITIAL_ADMIN_NAME`, `INITIAL_ADMIN_EMAIL`, `INITIAL_ADMIN_PASSWORD` make sure that admin login exists (created, or promoted and its password reset) on every start-up.
 
 ### Email notifications (optional)
 Notifications always appear in the app (bell icon). To also send them by email, add your mail server to `backend/.env` and restart the backend:

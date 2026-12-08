@@ -93,7 +93,7 @@ module.exports = async (ctx) => {
   add(arjun?._id, 4 * HOUR, {
     type: "QR_ATTENDANCE",
     title: "QR session closed",
-    message: `Your QR attendance session for ${subjects.dbms.code} recorded 7 of 8 students.`,
+    message: `Your QR attendance session for ${subjects.dbms.code} recorded 36 of 40 students.`,
     link: "/qr-attendance",
     severity: "success",
     isRead: true,

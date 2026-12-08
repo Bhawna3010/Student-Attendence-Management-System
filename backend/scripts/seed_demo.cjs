@@ -5,17 +5,18 @@
  * WIPES the database in MONGO_URI (backend/.env) and fills it with a complete,
  * realistic demo dataset so every screen of the app has something to show:
  *
- *   - 1 admin, 4 teachers, 24 students (each student has a login)
- *   - Academic session 2026-2027, 2 departments, 3 class sections,
+ *   - 1 admin, 10 teachers (+1 pending), 200 students (each student has a login)
+ *   - Academic session 2026-2027, 2 departments, 5 class sections (40 students each),
  *     7 subjects, 7 period slots (incl. lunch break)
  *   - Teacher assignments + a full Mon–Fri timetable for every class
- *   - ~5 weeks of period-wise attendance (some students below 75%)
+ *   - Period-wise attendance since the start of term (some students below 75%)
  *   - A few audit-log entries, written through the real audit pipeline
  *
  * Safety: refuses to run unless MONGO_URI points at this machine
  * (localhost / 127.0.0.1), or you pass --force.
  *
  * Usage:  npm run seed:demo
+ *         node scripts/seed_demo.cjs --force --if-empty   (hosted DB: seeds only when it has no students)
  */
 require("dotenv").config({ path: require("path").resolve(__dirname, "../.env") });
 const mongoose = require("mongoose");
@@ -60,6 +61,14 @@ async function main() {
   }
 
   await mongoose.connect(uri);
+  if (process.argv.includes("--if-empty")) {
+    const existing = await mongoose.connection.db.collection("students").countDocuments().catch(() => 0);
+    if (existing > 0) {
+      console.log(`Database already has ${existing} students; demo seeding skipped (--if-empty).`);
+      await mongoose.disconnect();
+      return;
+    }
+  }
   const dbName = mongoose.connection.db.databaseName;
   console.log(`Connected to '${dbName}'. Wiping and seeding demo data...`);
   await mongoose.connection.db.dropDatabase();
@@ -86,10 +95,14 @@ async function main() {
     { name: "Prof. Sanjay Verma", email: "sanjay@demo.com", password: teacherHash, role: "teacher" },
     { name: "Dr. Pradeep Nair", email: "pradeep@demo.com", password: teacherHash, role: "teacher" },
     { name: "Prof. Leena Joseph", email: "leena@demo.com", password: teacherHash, role: "teacher" },
+    { name: "Dr. Farhan Ali", email: "farhan@demo.com", password: teacherHash, role: "teacher" },
+    { name: "Prof. Meenakshi Iyer", email: "meenakshi@demo.com", password: teacherHash, role: "teacher" },
+    { name: "Dr. Vikram Singh", email: "vikram@demo.com", password: teacherHash, role: "teacher" },
+    { name: "Prof. Anjali Rao", email: "anjali@demo.com", password: teacherHash, role: "teacher" },
   ]);
   // One teacher who registered publicly and is waiting for approval (shows in Users page)
   await User.create({ name: "Rohit Kapoor", email: "rohit@demo.com", password: teacherHash, role: "teacher", isApproved: false });
-  const [neha, arjun, kavita, sanjay, pradeep, leena] = teachers;
+  const [neha, arjun, kavita, sanjay, pradeep, leena, farhan, meenakshi, vikram, anjali] = teachers;
 
   // ---------- Academic structure ----------
   const session = await AcademicSession.create({
@@ -105,6 +118,8 @@ async function main() {
   const classA = await ClassSection.create({ academicSessionId: session._id, departmentId: cse._id, degree: "B.Tech", year: 2, semester: 3, section: "A", name: "B.Tech CSE - Sem 3 - Sec A", capacity: 60 });
   const classB = await ClassSection.create({ academicSessionId: session._id, departmentId: cse._id, degree: "B.Tech", year: 2, semester: 3, section: "B", name: "B.Tech CSE - Sem 3 - Sec B", capacity: 60 });
   const classE = await ClassSection.create({ academicSessionId: session._id, departmentId: ece._id, degree: "B.Tech", year: 2, semester: 3, section: "A", name: "B.Tech ECE - Sem 3 - Sec A", capacity: 60 });
+  const classC = await ClassSection.create({ academicSessionId: session._id, departmentId: cse._id, degree: "B.Tech", year: 2, semester: 3, section: "C", name: "B.Tech CSE - Sem 3 - Sec C", capacity: 60 });
+  const classF = await ClassSection.create({ academicSessionId: session._id, departmentId: ece._id, degree: "B.Tech", year: 2, semester: 3, section: "B", name: "B.Tech ECE - Sem 3 - Sec B", capacity: 60 });
 
   const [dsa, dbms, os, maths] = await Subject.create([
     { name: "Data Structures & Algorithms", code: "CS201", departmentId: cse._id, semester: 3, type: "Theory", credits: 4, weeklyLectures: 4 },
@@ -135,6 +150,8 @@ async function main() {
     [classA._id]: { cls: classA, subjects: { dsa: [dsa, neha], dbms: [dbms, arjun], os: [os, kavita], maths: [maths, sanjay], lab: [dsaLab, neha] } },
     [classB._id]: { cls: classB, subjects: { dsa: [dsa, arjun], dbms: [dbms, sanjay], os: [os, neha], maths: [maths, kavita], lab: [dsaLab, arjun] } },
     [classE._id]: { cls: classE, subjects: { sig: [signals, pradeep], dig: [digital, leena] } },
+    [classC._id]: { cls: classC, subjects: { dsa: [dsa, farhan], dbms: [dbms, meenakshi], os: [os, vikram], maths: [maths, anjali], lab: [dsaLab, farhan] } },
+    [classF._id]: { cls: classF, subjects: { sig: [signals, pradeep], dig: [digital, leena] } },
   };
 
   const assignments = [];
@@ -161,16 +178,20 @@ async function main() {
     ["Wednesday", 1, "sig"], ["Wednesday", 2, "dig"], ["Thursday", 5, "sig"], ["Thursday", 6, "dig"],
     ["Friday", 5, "sig"], ["Friday", 6, "dig"],
   ];
-  const rooms = { [classA._id]: "Room 201", [classB._id]: "Room 202", [classE._id]: "Room 105" };
+  // ECE Sec B uses the same shift so Pradeep and Leena never clash
+  const weekF = weekE.map(([d, p, s]) => [d, shift[p], s]);
+  const rooms = { [classA._id]: "Room 201", [classB._id]: "Room 202", [classE._id]: "Room 105", [classC._id]: "Room 203", [classF._id]: "Room 106" };
+  // CSE Sec C has its lab at the same time as Sec A, so it uses the second lab
+  const labRoom = { [classC._id]: "Computer Lab 2" };
 
   const timetable = [];
-  for (const [clsId, week] of [[classA._id, weekA], [classB._id, weekB], [classE._id, weekE]]) {
+  for (const [clsId, week] of [[classA._id, weekA], [classB._id, weekB], [classE._id, weekE], [classC._id, weekA], [classF._id, weekF]]) {
     const { subjects } = plan[clsId];
     for (const [dayOfWeek, periodNumber, key] of week) {
       const [subject, teacher] = subjects[key];
       timetable.push({
         academicSessionId: session._id, classSectionId: clsId, subjectId: subject._id, teacherId: teacher._id,
-        dayOfWeek, periodNumber, roomNo: key === "lab" ? "Computer Lab 1" : rooms[clsId],
+        dayOfWeek, periodNumber, roomNo: key === "lab" ? labRoom[clsId] || "Computer Lab 1" : rooms[clsId],
       });
     }
   }
@@ -182,21 +203,34 @@ async function main() {
     "Aditya Kumar", "Saanvi Iyer", "Arjun Das", "Priya Menon", "Karan Malhotra", "Sneha Pillai", "Rahul Bose", "Nisha Agarwal",
     "Yash Thakur", "Pooja Saxena", "Dev Chauhan", "Riya Kulkarni", "Harsh Gill", "Tanvi Desai", "Manav Sethi", "Kriti Bhatt",
   ];
-  const classes = [classA, classB, classE];
+  // Fill up to 200 students with generated (unique) names
+  const FIRST = ["Aakash", "Bhavya", "Chirag", "Divya", "Eshan", "Fatima", "Gaurav", "Hina", "Ishaan", "Jahnvi", "Kunal", "Lavanya",
+    "Mohit", "Neelam", "Omkar", "Pallavi", "Qasim", "Ritika", "Siddharth", "Trisha", "Uday", "Vaishnavi", "Waseem", "Yamini", "Zoya"];
+  const LAST = ["Arora", "Banerjee", "Chopra", "Dubey", "Fernandes", "Ghosh", "Hegde", "Jain", "Kapoor", "Mishra", "Pandey", "Rana",
+    "Shetty", "Tiwari", "Yadav"];
+  const usedNames = new Set(names);
+  for (let k = 0; names.length < 200; k++) {
+    const nm = `${FIRST[k % FIRST.length]} ${LAST[(k * 7 + Math.floor(k / FIRST.length)) % LAST.length]}`;
+    if (!usedNames.has(nm)) { usedNames.add(nm); names.push(nm); }
+  }
+  const classes = [classA, classB, classE, classC, classF];
+  const studentUsers = await User.insertMany(
+    names.map((name, i) => ({ name, email: `student${i + 1}@demo.com`, password: studentHash, role: "student" }))
+  );
   const studentDocs = [];
   for (let i = 0; i < names.length; i++) {
-    const cls = classes[Math.floor(i / 8)];
+    const cls = classes[Math.floor(i / 40)];
     const n = i + 1;
     const email = `student${n}@demo.com`;
-    const user = await User.create({ name: names[i], email, password: studentHash, role: "student" });
-    const prefix = cls === classE ? "ECE" : "CSE";
+    const user = studentUsers[i];
+    const prefix = cls === classE || cls === classF ? "ECE" : "CSE";
     studentDocs.push({
       name: names[i], rollNo: `${prefix}23${String(n).padStart(3, "0")}`, email,
       className: cls.name, userId: user._id, classSectionId: cls._id, academicSessionId: session._id,
       semester: 3, section: cls.section,
     });
   }
-  const students = await Student.create(studentDocs);
+  const students = await Student.insertMany(studentDocs);
 
   // Each student gets an attendance "habit"; every 4th student is a defaulter (< 75%)
   const presentRate = new Map(students.map((s, i) => [String(s._id), i % 4 === 3 ? 0.6 : 0.82 + rand() * 0.16]));
@@ -210,6 +244,12 @@ async function main() {
   if (start > today) start.setTime(today.getTime() - 35 * 86400000);
   const holidays = new Set(["2026-08-15", "2026-10-02", "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13"]);
   const span = Math.max(1, today - start);
+  const studentsByClass = new Map();
+  for (const st of students) {
+    const k = String(st.classSectionId);
+    if (!studentsByClass.has(k)) studentsByClass.set(k, []);
+    studentsByClass.get(k).push(st);
+  }
   const attendance = [];
   for (let d = new Date(start); d < today; d.setDate(d.getDate() + 1)) {
     const dayName = DAYS[d.getDay()];
@@ -217,7 +257,7 @@ async function main() {
     if (holidays.has(date)) continue;
     const progress = (d - start) / span; // 0 at term start → 1 today
     for (const slot of timetable.filter((t) => t.dayOfWeek === dayName)) {
-      for (const s of students.filter((st) => String(st.classSectionId) === String(slot.classSectionId))) {
+      for (const s of studentsByClass.get(String(slot.classSectionId)) || []) {
         const r = rand();
         const base = presentRate.get(String(s._id)) + drift.get(String(s._id)) * (progress - 0.5);
         const rate = Math.min(0.99, Math.max(0.3, base));
@@ -236,7 +276,7 @@ async function main() {
   // Each file exports: async function (ctx) — see the ctx object below.
   const ctx = {
     mongoose, admin, teachers, pendingTeacherEmail: "rohit@demo.com",
-    session, departments: { cse, ece }, classes: { classA, classB, classE },
+    session, departments: { cse, ece }, classes: { classA, classB, classE, classC, classF },
     subjects: { dsa, dbms, os, maths, dsaLab, signals, digital },
     timetable: await TimetableSlot.find().lean(),
     students, // Student documents (each has userId -> its student User account)
@@ -254,7 +294,7 @@ async function main() {
   if (process.env.AUDIT_HMAC_SECRET) {
     await logBestEffortAuditEvent({
       actorUserId: admin._id, actorRole: "system", action: "SYSTEM_DEMO_SEED", entityType: "System", entityId: null,
-      metadata: { users: 30, students: students.length, attendanceRecords: attendance.length },
+      metadata: { users: 2 + teachers.length + students.length, students: students.length, attendanceRecords: attendance.length },
     });
   }
 
@@ -262,8 +302,8 @@ async function main() {
   console.log(`   ${students.length} students, ${teachers.length} teachers (+1 pending), ${timetable.length} timetable slots, ${attendance.length} attendance records`);
   console.log("\n   Logins:");
   console.log(`   Admin    admin@demo.com           ${PASSWORDS.admin}`);
-  console.log(`   Teacher  neha@demo.com            ${PASSWORDS.teacher}   (also arjun@, kavita@, sanjay@, pradeep@, leena@demo.com)`);
-  console.log(`   Student  student1@demo.com        ${PASSWORDS.student}   (student1..student24@demo.com)`);
+  console.log(`   Teacher  neha@demo.com            ${PASSWORDS.teacher}   (also arjun@, kavita@, sanjay@, pradeep@, leena@, farhan@, meenakshi@, vikram@, anjali@demo.com)`);
+  console.log(`   Student  student1@demo.com        ${PASSWORDS.student}   (student1..student200@demo.com)`);
   console.log("   Parent   parent1@demo.com         Parent@123    (also parent2@demo.com)");
   console.log("   Pending  rohit@demo.com (teacher awaiting admin approval)\n");
   await mongoose.disconnect();
