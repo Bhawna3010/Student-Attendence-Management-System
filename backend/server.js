@@ -21,6 +21,7 @@ require("dotenv").config();
 const mongoose = require("mongoose");
 const app = require("./app");
 const notificationScheduler = require("./utils/notificationScheduler");
+const { ensureAdminFromEnv } = require("./utils/ensureAdmin");
 
 const PORT = process.env.PORT || 5000;
 
@@ -45,6 +46,12 @@ async function startServer() {
   try {
     await mongoose.connect(process.env.MONGO_URI);
     console.log("MongoDB connected successfully");
+
+    try {
+      await ensureAdminFromEnv();
+    } catch (adminErr) {
+      console.error("ensureAdmin failed:", adminErr.message);
+    }
 
     const server = app.listen(PORT, () => {
       console.log(`Server is running on port ${PORT}`);
